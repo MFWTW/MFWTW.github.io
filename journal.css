@@ -102,4 +102,20 @@ h1{margin-top:16px}
 .next-page{align-items:flex-start;flex-direction:column;gap:16px;padding-bottom:36px}
 .footer-content{gap:14px}
 }
+[hidden]{display:none!important}
+.published-list{margin-bottom:26px}
+.post-card{padding:26px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.post-card a{text-decoration:none}
+.post-card a:hover{color:var(--accent)}
+.post-card h3{font-size:21px;line-height:1.7;font-weight:550;margin:10px 0}
+.post-date{display:block;color:var(--dim);font-size:12px;line-height:1.8}
+.post-excerpt{font-size:14px;line-height:1.95;color:var(--dim);margin:10px 0 14px}
+.post-read{color:var(--accent);font-size:12px}
+.reader-main{min-height:65vh;padding-bottom:64px}
+.reader{max-width:800px;margin:58px auto 0;overflow-wrap:anywhere}
+.reader h1{font-size:clamp(28px,4.5vw,44px);line-height:1.6;display:block;margin:20px 0;letter-spacing:.02em}
+.reader h1:after{display:none}
+.article-text{margin-top:36px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px;line-height:2.1}
+.load-status{font-size:14px;line-height:1.9;margin-top:48px;color:var(--dim)}
+@media(max-width:600px){.reader{margin-top:36px}.article-text{font-size:15px}.post-card h3{font-size:19px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}

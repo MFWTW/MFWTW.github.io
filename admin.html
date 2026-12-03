@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#fbf9f2">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://*.workers.dev; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>站主写作 · MFWTW</title>
+<link rel="stylesheet" href="journal.css">
+<link rel="stylesheet" href="journal-admin.css">
+<script src="journal-config.js" defer></script>
+<script src="journal-core.js" defer></script>
+<script src="journal-admin.js" defer></script>
+</head>
+<body id="top">
+<a class="skip-link" href="#main">跳到主要内容</a>
+<header class="site-header wrap">
+  <a class="brand" href="index.html"><i aria-hidden="true"></i>MFWTW</a>
+  <nav aria-label="网站导航"><a href="index.html">主页</a><a href="blog.html">个人博客</a><a href="life.html">生活感悟</a><a href="admin.html" aria-current="page">站主写作</a></nav>
+</header>
+<main class="wrap admin-main" id="main">
+  <div class="admin-heading"><div><div class="kicker">PRIVATE DESK / 写作台</div><h1>把想法写下来</h1></div><a class="text-link" href="blog.html">去看看已发布的手记 →</a></div>
+  <section class="login-panel" id="login-panel" aria-labelledby="login-title">
+    <h2 id="login-title">仅限站主登录</h2>
+    <p>访客只能阅读。即使打开这个页面，没有站主账号授权，也不能保存、修改或删除内容。</p>
+    <details id="connection-settings"><summary>连接你的 Cloudflare Worker</summary>
+      <label for="worker-url">Worker 地址（不是密钥）</label>
+      <div class="connection-row"><input id="worker-url" type="url" placeholder="https://journal.your-account.workers.dev" autocomplete="off" spellcheck="false"><button type="button" id="save-connection">保存地址</button></div>
+      <p class="help">仅保存服务地址，不保存登录凭据。首次使用请按部署说明配置 GitHub App、D1 和 Worker；不要在这里输入任何 Secret 或 Token。</p>
+    </details>
+    <button type="button" class="primary" id="login">使用 GitHub 站主账号登录</button>
+    <p class="help">授权窗口由 GitHub 提供。登录仅在当前页面有效，刷新页面需要重新登录。</p>
+  </section>
+  <div class="admin-status" id="status" role="status" aria-live="polite">尚未登录。只有已发布的内容会展示给访客。</div>
+  <section id="workspace" class="workspace" hidden aria-label="写作工作区">
+    <aside class="entry-sidebar">
+      <div class="session-row"><span id="session-label"></span><button type="button" id="logout">退出登录</button></div>
+      <button type="button" class="primary wide" id="new-post">＋ 新的记录</button>
+      <label for="collection">内容列表</label><select id="collection"><option value="drafts">云端私密草稿</option><option value="published">已发布文章</option></select>
+      <button type="button" id="refresh" class="wide">刷新列表</button>
+      <p class="help" id="list-status"></p>
+      <ul class="entry-list" id="entry-list"></ul>
+    </aside>
+    <div class="editor-panel">
+      <form id="editor">
+        <fieldset id="editor-fields"><legend class="sr-only">文章编辑</legend>
+          <div class="editor-top"><label for="entry-type">记录到<select id="entry-type"><option value="blog">个人博客</option><option value="life">生活感悟</option></select></label><span class="help" id="editing-state">新的记录</span></div>
+          <label for="entry-title">标题</label><input id="entry-title" type="text" maxlength="120" placeholder="给这篇记录起个名字" autocomplete="off">
+          <label for="entry-body">正文</label><textarea id="entry-body" maxlength="50000" rows="19" placeholder="从一个问题、一段经历，或此刻的想法开始……"></textarea>
+          <div class="editor-meta"><span>纯文本写作，保留段落与换行；不会执行 HTML。</span><span id="word-count">0 / 50000 字符</span></div>
+          <div class="editor-actions"><button type="button" id="save-draft">保存私密草稿</button><button type="submit" class="primary" id="publish">发布到网站</button><button type="button" class="danger" id="delete-entry" disabled>删除当前内容</button></div>
+        </fieldset>
+      </form>
+      <div class="backup-row"><button type="button" id="export">下载当前文字备份</button><p class="help">未保存的文字仅在当前页面中；离开前请保存草稿或下载备份。发布后需等待 GitHub Pages 完成部署。</p></div>
+      <p class="help privacy-note">草稿保存在 Cloudflare 私密数据库中，只有站主能读取。发布后内容进入公共 GitHub 仓库，删除或撤回不会抹去 Git 历史，请勿发布隐私信息。</p>
+    </div>
+  </section>
+  <noscript><p class="admin-status">写作后台需要启用 JavaScript，登录与权限校验由服务器执行。</p></noscript>
+</main>
+<footer><div class="wrap footer-content"><span>MFWTW &nbsp;/&nbsp; A LITTLE SPACE TO WRITE</span><a href="index.html">返回主页 ↑</a></div></footer>
+</body>
+</html>
