@@ -1,4 +1,14 @@
 {
   "schemaVersion": 1,
-  "posts": []
+  "posts": [
+    {
+      "id": "f450bc1a-81ad-47ba-bf00-255e335d8854",
+      "type": "blog",
+      "title": "你好，世界！",
+      "body": "Hello,world!",
+      "createdAt": "2026-12-03T15:56:28.715Z",
+      "updatedAt": "2026-12-03T15:56:28.715Z",
+      "publishedAt": "2026-12-03T15:56:28.715Z"
+    }
+  ]
 }
