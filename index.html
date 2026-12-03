@@ -137,7 +137,9 @@ var PENCILS=[
   [198,152,196],
   [210,126,108],
   [226,164,150],
-  [212,182,124]
+  [212,182,124],
+  [214,130,116],
+  [166,138,206]
 ];
 function pencil(){return PENCILS[Math.floor(Math.random()*PENCILS.length)];}
 // colours cluster in zones, the way a hand works one area at a time
@@ -215,8 +217,8 @@ function layout(){
       midU:(u0+Math.min(u0+len,1.06))*.5,
       midTh:(i%ARMS)*TAU/ARMS+dz+TWIST*Math.log((u0+Math.min(u0+len,1.06))*.5),
       rough:rand(.6,1.9),
-      gapAt:Math.random()<.55?rand(0,.72):2,
-      gapW:Math.random()<.55?rand(.08,.26):0,
+      gapAt:Math.random()<.78?rand(0,.68):2,
+      gapW:Math.random()<.78?rand(.1,.34):0,
       jit:rand(.8,3.6),k:rand(2,7),ph:rand(0,TAU)});
   }
 
@@ -231,20 +233,20 @@ function layout(){
 
   // Small patches of restless, cross-hatched scribble
   scribbles=[];
-  for(i=0;i<6;i++){
-    var sk=rand(0,TAU),sn2=Math.round(rand(14,30));
-    scribbles.push({u:rand(.22,.95),ang:sk,n:sn2,dir:rand(0,TAU),
+  for(i=0;i<13;i++){
+    var sk=rand(0,TAU),sn2=Math.round(rand(16,36));
+    scribbles.push({u:rand(.2,1.06),ang:sk,n:sn2,dir:rand(0,TAU),
       spread:rand(8,22),len:rand(8,26),gain:rand(.8,1.6),
       ink:Math.random()<.5?[186,116,108]:[130,120,178]});
   }
 
   // Stray marks near the rim, cut across the current: the unruly outside
   strays=[];
-  var stn=Math.round(clamp(W*H/9000,40,110));
+  var stn=Math.round(clamp(W*H/4800,70,210));
   for(i=0;i<stn;i++){
-    strays.push({u:rand(.72,1.2),ang:rand(0,TAU),len:rand(.02,.11),
-      w:rand(.6,2)*(W<760?.8:1),a:rand(.08,.28),
-      tilt2:rand(-.55,.55),ink:zoneInk(rand(0,TAU))});
+    strays.push({u:rand(.45,1.24),ang:rand(0,TAU),len:rand(.03,.16),
+      w:rand(.6,2.2)*(W<760?.8:1),a:rand(.08,.3),
+      tilt2:rand(-.55,.55),ink:pencil()});
   }
 
   // Lines tightening into the funnel
@@ -347,25 +349,25 @@ function drawHaze(){
 
 // How unruly the marks are at a given radius: wild at the rim, calm at the eye
 function chaosAt(u){
-  var a=uIn*.99,b=1.08;
+  var a=uIn*.99,b=1.1;
   var c=clamp((u-a)/(b-a),0,1);
-  return Math.pow(c,1.5);
+  return Math.pow(c,.7);
 }
 
 function spiralPoint(st,t,x0,y0){
   var u=st.u0+(st.u1-st.u0)*t,r=R*u,lr=Math.log(u),k=chaosAt(u)*(st.rough||1);
-  var th=st.arm*TAU/ARMS+TWIST*lr+spin+st.du*(.1+1.9*k)
-        +Math.sin(lr*st.k*3.7+st.ph*1.9)*.05*k
-        +Math.sin(lr*st.k*6.1+st.ph*3.3)*.11*k;
-  r*=1+Math.sin(lr*st.k*3.1+st.ph*1.7)*.055*k;
+  var th=st.arm*TAU/ARMS+TWIST*lr+spin+st.du*(.08+2.6*k)
+        +Math.sin(lr*st.k*3.7+st.ph*1.9)*.1*k
+        +Math.sin(lr*st.k*6.1+st.ph*3.3)*.19*k;
+  r*=1+Math.sin(lr*st.k*3.1+st.ph*1.7)*.1*k;
   var wob=(Math.sin(lr*st.k+st.ph+spin*.35)
-          +Math.sin(lr*st.k*2.9+st.ph*2.3)*.55)*st.jit*(.08+1.7*k);
+          +Math.sin(lr*st.k*2.9+st.ph*2.3)*.55)*st.jit*(.06+2.2*k);
   var nx=Math.cos(th+Math.PI/2)*wob,ny=Math.sin(th+Math.PI/2)*wob*tilt;
   return [x0+Math.cos(th)*r+nx,y0+Math.sin(th)*r*tilt+ny];
 }
 
 function drawStrokes(){
-  var x0=cx+ox,y0=cy+oy,i,j,st,pt,n=18,e,t2;
+  var x0=cx+ox,y0=cy+oy,i,j,st,pt,n=26,e,t2;
   ctx.globalCompositeOperation='multiply';
   ctx.lineCap='round';
   ctx.lineJoin='round';
