@@ -16,6 +16,7 @@ a:focus-visible{outline:2px solid var(--accent);outline-offset:5px}
 .wrap{width:min(1320px,calc(100% - 104px));margin:auto}
 .stage{position:relative;min-height:100vh;min-height:100svh;overflow:hidden;isolation:isolate;background:var(--paper)}
 #cosmos{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:0}
+#flow{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:0;pointer-events:none;mix-blend-mode:multiply}
 #orbs{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:2;pointer-events:none}
 .scrim{position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(90deg,rgba(251,249,242,.99) 0%,rgba(251,249,242,.96) 28%,rgba(251,249,242,.7) 44%,rgba(251,249,242,.18) 60%,rgba(251,249,242,0) 76%),linear-gradient(0deg,var(--paper) 0%,rgba(251,249,242,.55) 8%,rgba(251,249,242,0) 26%),linear-gradient(180deg,rgba(251,249,242,.85) 0%,rgba(251,249,242,0) 16%)}
 header{position:relative;z-index:2;height:92px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}
@@ -88,6 +89,7 @@ html{scroll-behavior:auto}
 <body>
 <section class="stage" id="top">
   <canvas id="cosmos" aria-hidden="true"></canvas>
+  <canvas id="flow" aria-hidden="true"></canvas>
   <div class="scrim" aria-hidden="true"></div>
   <canvas id="orbs" aria-hidden="true"></canvas>
   <header class="wrap"><a class="brand" href="#top"><i></i>MFWTW</a><nav aria-label="网站导航"><a href="#about">关于</a><a href="#explore">探索领域</a><a href="https://github.com/MFWTW" target="_blank" rel="noopener noreferrer">GitHub ↗</a></nav></header>
@@ -129,10 +131,303 @@ var strokes=[],core=[],specks=[],planets=[],rings=[],accents=[],sweeps=[],strays
 var spin=0,time=0,last=0,raf=0,running=false;
 var mouse={x:0,y:0,tx:0,ty:0};
 var resizeQueued=false;
-var layerA=null,layerB=null,lctxB=null,lMarg=0,lAngle=0,lDirty=true,layerStep=.008;
-var lBuild=null,lBuildIdx=0,lBudget=4,bakeSpin=0;
-var layerPrev=null,layerMix=null,mixCtx=null,lReady=false,lFadeStart=0,lFadeDuration=.5,lFading=false;
+var layerA=null,layerB=null,lctxB=null,lMarg=0,lAngle=0,lPrevAngle=0,lDirty=true,layerStep=.05;
+var lBuild=null,lBuildIdx=0,lBudget=3,bakeSpin=0;
+var layerPrev=null,layerMix=null,mixCtx=null,lReady=false,lFadeStart=0,lFadeDuration=.2,lFading=false;
+var flowCanvas=document.getElementById('flow');
+var flowRenderer=createFlowRenderer(flowCanvas);
+if(!flowRenderer&&flowCanvas&&flowCanvas.style)flowCanvas.style.display='none';
 var sLayer=null,sCtx=null,sBuild=null,sIdx=0;
+
+/* Fixed-projection polar warp for white-backed Canvas snapshots. No auto-start. */
+function createFlowRenderer(canvas) {
+  'use strict';
+  var gl, program, vertexShader, fragmentShader, vertexBuffer, indexBuffer;
+  var slots = [], renderer = null, failed = false, sized = false, ready = false;
+  var geometry, uniforms = {}, currentSlot = 0, previousSlot = 1;
+  var angular = 256, radial = 96, indexCount = angular * radial * 6;
+
+  function fail(message) {
+    failed = true;
+    ready = false;
+    if (renderer) renderer.error = message;
+    return false;
+  }
+  function healthy() {
+    return !failed && !gl.isContextLost();
+  }
+  function check(stage) {
+    if (gl.isContextLost()) return fail('WebGL context lost');
+    var error = gl.getError();
+    return error === gl.NO_ERROR || fail(stage + ': WebGL error ' + error);
+  }
+  function lost() {
+    // Deliberately do not restore: the caller switches to its 2D fallback.
+    fail('WebGL context lost');
+  }
+  function destroy() {
+    failed = true;
+    ready = false;
+    if (canvas && canvas.removeEventListener) {
+      canvas.removeEventListener('webglcontextlost', lost, false);
+    }
+    if (!gl) return;
+    try {
+      slots.forEach(function(slot) { gl.deleteTexture(slot.texture); });
+      if (vertexBuffer) gl.deleteBuffer(vertexBuffer);
+      if (indexBuffer) gl.deleteBuffer(indexBuffer);
+      if (program) gl.deleteProgram(program);
+      if (vertexShader) gl.deleteShader(vertexShader);
+      if (fragmentShader) gl.deleteShader(fragmentShader);
+    } catch (_) { /* A lost context needs no resource cleanup. */ }
+    slots = [];
+  }
+  function shader(type, source) {
+    var result = gl.createShader(type);
+    if (!result) throw new Error('Cannot allocate shader');
+    if (type === gl.VERTEX_SHADER) vertexShader = result;
+    else fragmentShader = result;
+    gl.shaderSource(result, source);
+    gl.compileShader(result);
+    if (!gl.getShaderParameter(result, gl.COMPILE_STATUS)) {
+      throw new Error(gl.getShaderInfoLog(result) || 'Shader compilation failed');
+    }
+    return result;
+  }
+  function validNumber(value) {
+    return typeof value === 'number' && isFinite(value);
+  }
+
+  function resize(options) {
+    try {
+      if (!healthy()) return fail('WebGL unavailable');
+      var keys = ['W', 'H', 'DPR', 'cx', 'cy', 'R', 'tilt', 'ROT', 'NEAR', 'FAR', 'margin'];
+      if (!options || !keys.every(function(key) { return validNumber(options[key]); }) ||
+          options.W <= 0 || options.H <= 0 || options.DPR <= 0 || options.R <= 0 ||
+          options.tilt <= 0 || options.NEAR <= 0 || options.FAR <= 0 || options.margin < 0) {
+        return fail('Invalid geometry');
+      }
+      // Copy values; callers may mutate their layout object later.
+      geometry = {};
+      keys.forEach(function(key) { geometry[key] = options[key]; });
+      var width = Math.round(geometry.W * geometry.DPR);
+      var height = Math.round(geometry.H * geometry.DPR);
+      var maxViewport = gl.getParameter(gl.MAX_VIEWPORT_DIMS);
+      if (width < 1 || height < 1 || width > maxViewport[0] || height > maxViewport[1]) {
+        return fail('Output exceeds MAX_VIEWPORT_DIMS');
+      }
+      canvas.width = width;
+      canvas.height = height;
+      if (gl.drawingBufferWidth !== width || gl.drawingBufferHeight !== height) {
+        return fail('Cannot allocate output drawing buffer');
+      }
+      gl.viewport(0, 0, width, height);
+      // Resizing alpha:false storage resets it to black; multiply needs white.
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.useProgram(program);
+      gl.uniform2f(uniforms.uViewport, geometry.W, geometry.H);
+      gl.uniform2f(uniforms.uCenter, geometry.cx, geometry.cy);
+      gl.uniform4f(uniforms.uShape, geometry.R, geometry.tilt, geometry.NEAR, geometry.FAR);
+      gl.uniform2f(uniforms.uRotation, Math.cos(geometry.ROT), Math.sin(geometry.ROT));
+      gl.uniform1f(uniforms.uMargin, geometry.margin);
+      // Sources can have been resized/repainted in place. Require setLayers again.
+      slots.forEach(function(slot) { slot.source = null; });
+      ready = false;
+      sized = check('resize');
+      return sized;
+    } catch (error) { return fail('resize: ' + error.message); }
+  }
+
+  function upload(slot, source, angle) {
+    gl.bindTexture(gl.TEXTURE_2D, slot.texture);
+    // Canvas is top-left origin. Flip at upload, then use 1-y/CSSHeight in GLSL.
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+    if (!check('texture upload')) return false;
+    slot.source = source;
+    slot.angle = angle;
+    slot.width = source.width;
+    slot.height = source.height;
+    return true;
+  }
+  function matches(slot, source, angle) {
+    return slot.source === source && slot.angle === angle &&
+      slot.width === source.width && slot.height === source.height;
+  }
+  function setLayers(currentCanvas, currentAngle, previousCanvas, previousAngle) {
+    try {
+      if (!healthy() || !sized) return fail('Call resize before setLayers');
+      if (!previousCanvas) { previousCanvas = currentCanvas; previousAngle = currentAngle; }
+      var maxTexture = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+      if (!validNumber(currentAngle) || !validNumber(previousAngle) ||
+          ![currentCanvas, previousCanvas].every(function(source) {
+            return source && source.width > 0 && source.height > 0 &&
+              source.width <= maxTexture && source.height <= maxTexture;
+          })) return fail('Invalid snapshot or snapshot exceeds MAX_TEXTURE_SIZE');
+      ready = false;
+      // Retain the outgoing GPU image; recycle only the other texture for the new bake.
+      previousSlot = matches(slots[0], previousCanvas, previousAngle) ? 0 :
+        matches(slots[1], previousCanvas, previousAngle) ? 1 : -1;
+      gl.activeTexture(gl.TEXTURE0);
+      if (previousSlot < 0) {
+        previousSlot = 1;
+        if (!upload(slots[previousSlot], previousCanvas, previousAngle)) return false;
+      }
+      if (currentCanvas === previousCanvas && currentAngle === previousAngle) {
+        currentSlot = previousSlot;
+      } else {
+        currentSlot = 1 - previousSlot;
+        // Always upload the NEW current snapshot, even if a canvas identity is reused.
+        if (!upload(slots[currentSlot], currentCanvas, currentAngle)) return false;
+      }
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, slots[currentSlot].texture);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, slots[previousSlot].texture);
+      gl.useProgram(program);
+      gl.uniform2f(uniforms.uAngles, currentAngle, previousAngle);
+      gl.uniform2f(uniforms.uCurrentSize, currentCanvas.width / geometry.DPR,
+        currentCanvas.height / geometry.DPR);
+      gl.uniform2f(uniforms.uPreviousSize, previousCanvas.width / geometry.DPR,
+        previousCanvas.height / geometry.DPR);
+      ready = check('setLayers');
+      return ready;
+    } catch (error) { return fail('setLayers: ' + error.message); }
+  }
+
+  function draw(spin, blend, ox, oy) {
+    try {
+      if (!healthy()) return fail('WebGL unavailable');
+      if (!ready) return false;
+      if (![spin, blend, ox, oy].every(validNumber)) return fail('Invalid draw arguments');
+      // No per-frame uploads, mesh edits, screen-space rotations, or geometry uniforms.
+      gl.uniform1f(uniforms.uSpin, spin);
+      gl.uniform1f(uniforms.uBlend, Math.max(0, Math.min(1, blend)));
+      gl.uniform2f(uniforms.uOffset, ox, oy);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.drawElements(gl.TRIANGLES, indexCount, gl.UNSIGNED_SHORT, 0);
+      // Do not synchronize the GPU with getError on every animation frame.
+      // Initialization/uploads are checked; context-loss events disable draw.
+      return true;
+    } catch (error) { return fail('draw: ' + error.message); }
+  }
+
+  try {
+    if (!canvas || typeof canvas.getContext !== 'function') return null;
+    var attributes = {alpha: false, premultipliedAlpha: false, preserveDrawingBuffer: false,
+      depth: false, stencil: false, antialias: false};
+    gl = canvas.getContext('webgl', attributes);
+    if (!gl || gl.isContextLost()) return null;
+    var precision = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT);
+    var varyingPrecision = precision && precision.precision ? 'highp' : 'mediump';
+    var varyings = 'varying ' + varyingPrecision + ' vec2 vCurrent;\n' +
+      'varying ' + varyingPrecision + ' vec2 vPrevious;\n';
+    var vertexSource = 'precision highp float;\n' +
+      'attribute vec2 aPolar;\n' + varyings +
+      'uniform vec2 uViewport, uCenter, uRotation, uAngles, uOffset;\n' +
+      'uniform vec2 uCurrentSize, uPreviousSize;\n' +
+      'uniform vec4 uShape;\n' + // R, tilt, NEAR, FAR
+      'uniform float uMargin, uSpin;\n' +
+      // Exact index.html proj formula, without its global ox/oy (destination only).
+      'vec2 proj(float th, float r) {\n' +
+      '  float sn=sin(th);\n' +
+      '  float sy=sn*r*uShape.y*(sn>0.0?uShape.z:uShape.w);\n' +
+      '  float sx=cos(th)*r;\n' +
+      '  sy-=max(0.0,1.0-r/uShape.x)*uShape.x*uShape.y*0.2;\n' +
+      '  return uCenter+vec2(sx*uRotation.x-sy*uRotation.y,\n' +
+      '    sx*uRotation.y+sy*uRotation.x);\n' +
+      '}\n' +
+      'void main() {\n' +
+      '  float r=aPolar.y*uShape.x;\n' +
+      '  vec2 current=(proj(aPolar.x+uAngles.x,r)+vec2(uMargin))/uCurrentSize;\n' +
+      '  vec2 previous=(proj(aPolar.x+uAngles.y,r)+vec2(uMargin))/uPreviousSize;\n' +
+      '  vCurrent=vec2(current.x,1.0-current.y);\n' +
+      '  vPrevious=vec2(previous.x,1.0-previous.y);\n' +
+      '  vec2 dst=proj(aPolar.x+uSpin,r)+uOffset;\n' +
+      '  gl_Position=vec4(dst.x/uViewport.x*2.0-1.0,1.0-dst.y/uViewport.y*2.0,0.0,1.0);\n' +
+      '}';
+    var fragmentSource = 'precision ' + varyingPrecision + ' float;\n' + varyings +
+      'uniform sampler2D uCurrent, uPrevious;\n' +
+      'uniform float uBlend;\n' +
+      'vec3 sampleWhite(sampler2D image,vec2 uv) {\n' +
+      '  if(uv.x<0.0||uv.x>1.0||uv.y<0.0||uv.y>1.0) return vec3(1.0);\n' +
+      '  return texture2D(image,uv).rgb;\n' +
+      '}\n' +
+      'void main() {\n' +
+      '  gl_FragColor=vec4(mix(sampleWhite(uPrevious,vPrevious),\n' +
+      '    sampleWhite(uCurrent,vCurrent),uBlend),1.0);\n' +
+      '}';
+    program = gl.createProgram();
+    if (!program) throw new Error('Cannot allocate program');
+    gl.attachShader(program, shader(gl.VERTEX_SHADER, vertexSource));
+    gl.attachShader(program, shader(gl.FRAGMENT_SHADER, fragmentSource));
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      throw new Error(gl.getProgramInfoLog(program) || 'Shader link failed');
+    }
+    gl.useProgram(program);
+    ['uViewport', 'uCenter', 'uRotation', 'uAngles', 'uOffset', 'uCurrentSize',
+      'uPreviousSize', 'uShape', 'uMargin', 'uSpin', 'uBlend', 'uCurrent', 'uPrevious']
+      .forEach(function(name) {
+        uniforms[name] = gl.getUniformLocation(program, name);
+        if (uniforms[name] === null) throw new Error('Missing uniform ' + name);
+      });
+    gl.uniform1i(uniforms.uCurrent, 0);
+    gl.uniform1i(uniforms.uPrevious, 1);
+
+    // 97 rings x 257 vertices (duplicate angular seam) = 24,929 < 65,536.
+    // r=0 has degenerate first triangles; the others make a closed center fan.
+    var vertices = new Float32Array((radial + 1) * (angular + 1) * 2);
+    var indices = new Uint16Array(indexCount), p = 0, q = 0, j, i;
+    for (j = 0; j <= radial; j++) {
+      for (i = 0; i <= angular; i++) {
+        vertices[p++] = i / angular * Math.PI * 2;
+        vertices[p++] = j / radial * 4;
+      }
+    }
+    for (j = 0; j < radial; j++) {
+      for (i = 0; i < angular; i++) {
+        var a = j * (angular + 1) + i, b = a + angular + 1;
+        indices[q++] = a; indices[q++] = b; indices[q++] = a + 1;
+        indices[q++] = a + 1; indices[q++] = b; indices[q++] = b + 1;
+      }
+    }
+    vertexBuffer = gl.createBuffer();
+    indexBuffer = gl.createBuffer();
+    if (!vertexBuffer || !indexBuffer) throw new Error('Cannot allocate mesh buffers');
+    gl.bindBuffer(gl.ARRAY_BUFFER, vertexBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
+    var attribute = gl.getAttribLocation(program, 'aPolar');
+    if (attribute < 0) throw new Error('Missing polar attribute');
+    gl.enableVertexAttribArray(attribute);
+    gl.vertexAttribPointer(attribute, 2, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
+    for (i = 0; i < 2; i++) {
+      var texture = gl.createTexture();
+      if (!texture) throw new Error('Cannot allocate texture');
+      slots.push({texture: texture, source: null});
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    }
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.CULL_FACE);
+    gl.disable(gl.BLEND);
+    gl.clearColor(1, 1, 1, 1);
+    if (!check('initialize')) throw new Error('WebGL initialization failed');
+    renderer = {resize: resize, setLayers: setLayers, draw: draw, destroy: destroy, error: null};
+    if (canvas.addEventListener) canvas.addEventListener('webglcontextlost', lost, false);
+    return renderer;
+  } catch (_) {
+    destroy();
+    return null;
+  }
+}
+
 
 function rand(a,b){return a+Math.random()*(b-a);}
 function clamp(v,a,b){return v<a?a:v>b?b:v;}
@@ -341,7 +636,9 @@ function layout(){
     layerMix=document.createElement('canvas');
     layerMix.width=lw;layerMix.height=lh;
   }
-  lctxB=layerB.getContext('2d');
+  // Rasterize each bake chunk now, rather than deferring the entire canvas
+  // to the later texImage2D upload (which otherwise stalls a frame).
+  lctxB=layerB.getContext('2d',{willReadFrequently:true});
   lctxB.setTransform(DPR,0,0,DPR,lMarg*DPR,lMarg*DPR);
   mixCtx=layerMix.getContext('2d');
   lBuild=null;lBuildIdx=0;lDirty=true;lReady=false;lFading=false;sLayer=null;sBuild=null;
@@ -352,6 +649,14 @@ function layout(){
     rings.push({u:ru,ang:rand(0,TAU),len:rand(.06,.5),w:rand(.6,2),
       a:rand(.05,.18),ink:pencil()});
   }
+  if(flowRenderer&&!flowRenderer.resize({W:W,H:H,DPR:DPR,cx:cx,cy:cy,R:R,
+      tilt:tilt,ROT:ROT,NEAR:NEAR,FAR:FAR,margin:lMarg}))disableFlow();
+}
+
+function disableFlow(){
+  if(flowRenderer)flowRenderer.destroy();
+  flowRenderer=null;
+  if(flowCanvas&&flowCanvas.style)flowCanvas.style.display='none';
 }
 
 function makeGrain(){
@@ -428,7 +733,7 @@ function spiralPoint(st,t,x0,y0){
         +Math.sin(lr*st.k*3.7+st.ph*1.9)*.1*k
         +Math.sin(lr*st.k*6.1+st.ph*3.3)*.19*k;
   r*=1+Math.sin(lr*st.k*3.1+st.ph*1.7)*.1*k;
-  var wob=(Math.sin(lr*st.k+st.ph+spin*.35)
+  var wob=(Math.sin(lr*st.k+st.ph)
           +Math.sin(lr*st.k*2.9+st.ph*2.3)*.55)*st.jit*(.06+2.2*k);
   var nx=Math.cos(th+Math.PI/2)*wob,ny=Math.sin(th+Math.PI/2)*wob*tilt;
   var p=proj(th,r);
@@ -443,7 +748,7 @@ function drawStrokes(from,to){
   var i0=from||0,i1=to===undefined?strokes.length:to;
   for(i=i0;i<i1;i++){
     st=strokes[i];
-    e=energy(st.midTh+spin,st.midU);
+    e=energy(st.midTh,st.midU);
     var gaps=st.gapW>0?[st.gapAt,st.gapAt+st.gapW]:null,ingap=false;
     // soft broad pass
     ctx.beginPath();
@@ -457,7 +762,7 @@ function drawStrokes(from,to){
       if(ingap||j===0){ctx.moveTo(pt[0],pt[1]);ingap=false;}
       else ctx.lineTo(pt[0],pt[1]);
     }
-    var dep=.72+.5*Math.max(0,Math.sin(st.midTh+spin+spin*0));
+    var dep=.72+.5*Math.max(0,Math.sin(st.midTh));
     ctx.strokeStyle=ink(st.ink,st.a*(.16+.1*Math.sin(st.ph))*(.3+1.2*e)*dep);
     ctx.lineWidth=st.w*1.3*(.7+.8*e);
     ctx.stroke();
@@ -548,7 +853,7 @@ function drawAccents(){
     a=accents[i];
     r=R*a.u;
     ctx.beginPath();
-    arcPath(r,a.ang+spin*.95,a.ang+spin*.95+a.len);
+    arcPath(r,a.ang+spin,a.ang+spin+a.len);
     ctx.strokeStyle=ink(a.ink,a.a);
     ctx.lineWidth=a.w;ctx.stroke();
   }
@@ -561,7 +866,7 @@ function drawRings(){
   for(i=0;i<rings.length;i++){
     r0=R*rings[i].u;
     ctx.beginPath();
-    arcPath(r0,rings[i].ang+spin*.7,rings[i].ang+spin*.7+rings[i].len);
+    arcPath(r0,rings[i].ang+spin,rings[i].ang+spin+rings[i].len);
     ctx.strokeStyle=ink(rings[i].ink,rings[i].a);
     ctx.lineWidth=rings[i].w;ctx.stroke();
   }
@@ -931,10 +1236,13 @@ function finishBuild(){
   // Keep the outgoing snapshot until its fade finishes. The third buffer
   // will be reused for the next bake; never mutate an image being displayed.
   var spare=layerPrev;layerPrev=layerA;layerA=layerB;layerB=spare;
+  lPrevAngle=lAngle;
   lFading=lReady&&running;
   lFadeStart=time;
+  if(flowRenderer&&!flowRenderer.setLayers(layerA,bakeSpin,lReady?layerPrev:layerA,
+      lReady?lPrevAngle:bakeSpin))disableFlow();
   lReady=true;
-  var c2=layerB.getContext('2d');
+  var c2=layerB.getContext('2d',{willReadFrequently:true});
   if(c2)lctxB=c2;
   if(lctxB)lctxB.setTransform(DPR,0,0,DPR,lMarg*DPR,lMarg*DPR);
   lAngle=bakeSpin;
@@ -979,7 +1287,7 @@ function draw(){
   ox=mouse.x*9;oy=mouse.y*7;
   if(reduce&&reduce.matches)lFading=false;
   if(lFading&&time-lFadeStart>=lFadeDuration)lFading=false;
-  if(!lBuild&&!lFading&&(lDirty||!lReady||Math.abs(spin-lAngle)>layerStep))startBuild();
+  if(!lBuild&&!lFading&&(lDirty||!lReady||Math.abs(spin-lAngle)>(flowRenderer?layerStep:.008)))startBuild();
   if(lBuild){ if(running)buildChunk(lBudget); else buildAll(); }
   if(!sLayer){startStatic();}
   if(sBuild){ if(running)buildStaticChunk(lBudget); else { while(sBuild)buildStaticChunk(9999); } }
@@ -993,14 +1301,21 @@ function draw(){
     ctx.restore();
     ctx.globalCompositeOperation='source-over';
   }
+  if(flowCanvas&&flowCanvas.style)flowCanvas.style.visibility=lReady?'visible':'hidden';
   if(lReady){
-    var projected=projectedLayer();
-    ctx.save();
-    ctx.globalCompositeOperation='multiply';
-    ctx.translate(ox,oy);
-    ctx.drawImage(projected,-lMarg,-lMarg,W+lMarg*2,H+lMarg*2);
-    ctx.restore();
-    ctx.globalCompositeOperation='source-over';
+    // Both snapshots are warped to THIS frame's phase before blending. The
+    // motion never waits for a bake or for an opacity transition to finish.
+    var blend=lFading?clamp((time-lFadeStart)/lFadeDuration,0,1):1;
+    if(flowRenderer&&!flowRenderer.draw(spin,blend,ox,oy))disableFlow();
+    if(!flowRenderer){
+      var projected=projectedLayer();
+      ctx.save();
+      ctx.globalCompositeOperation='multiply';
+      ctx.translate(ox,oy);
+      ctx.drawImage(projected,-lMarg,-lMarg,W+lMarg*2,H+lMarg*2);
+      ctx.restore();
+      ctx.globalCompositeOperation='source-over';
+    }
   }
   drawDebris();
   drawSpecks();
@@ -1089,6 +1404,14 @@ if(reduce&&reduce.matches){
   start();
 }
 
+if(flowCanvas&&flowCanvas.addEventListener){
+  flowCanvas.addEventListener('webglcontextlost',function(e){
+    if(e&&e.preventDefault)e.preventDefault();
+    disableFlow();
+    // A reduced-motion page has no RAF to notice context loss.
+    draw();
+  });
+}
 if(window.addEventListener){
   window.addEventListener('resize',onResize,{passive:true});
   window.addEventListener('mousemove',function(e){
