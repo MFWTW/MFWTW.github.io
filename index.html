@@ -653,14 +653,14 @@ function drawPlanet(p){
   var x=p.x,y=p.y,r=p.rad,i,k,a,rr;
   var sd=(p.nx*7919+p.ny*104729)|0;
 
-  var clear=ctx.createRadialGradient(x,y,r*.95,x,y,r*1.55);
-  clear.addColorStop(0,'rgba(250,246,235,.82)');
-  clear.addColorStop(.6,'rgba(250,246,235,.62)');
-  clear.addColorStop(.86,'rgba(250,246,235,.22)');
+  var clear=ctx.createRadialGradient(x,y,r*.92,x,y,r*1.3);
+  clear.addColorStop(0,'rgba(250,246,235,.92)');
+  clear.addColorStop(.55,'rgba(250,246,235,.68)');
+  clear.addColorStop(.85,'rgba(250,246,235,.2)');
   clear.addColorStop(1,'rgba(250,246,235,0)');
   ctx.globalCompositeOperation='source-over';
   ctx.fillStyle=clear;
-  ctx.beginPath();ctx.arc(x,y,r*1.55,0,TAU);ctx.fill();
+  ctx.beginPath();ctx.arc(x,y,r*1.3,0,TAU);ctx.fill();
 
   var body=ctx.createRadialGradient(x-r*.3,y-r*.34,r*.05,x+r*.1,y+r*.16,r*1.25);
   body.addColorStop(0,p.lit);
