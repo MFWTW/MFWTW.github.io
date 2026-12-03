@@ -120,7 +120,7 @@ var reduce=window.matchMedia?window.matchMedia('(prefers-reduced-motion: reduce)
 var W=0,H=0,DPR=1,cx=0,cy=0,R=0,tilt=.3,uIn=.095,ox=0,oy=0;
 var ROT=-.17,cosR=Math.cos(ROT),sinR=Math.sin(ROT),NEAR=1.3,FAR=.7;
 var paperGrad,vigGrad,hazes=[],grain=null;
-var strokes=[],core=[],specks=[],planets=[],rings=[],accents=[],sweeps=[],scribbles=[],strays=[],debris=[],throat=[],crumbs=[];
+var strokes=[],core=[],specks=[],planets=[],rings=[],accents=[],sweeps=[],strays=[],debris=[],throat=[],crumbs=[];
 var spin=0,time=0,last=0,raf=0,running=false;
 var mouse={x:0,y:0,tx:0,ty:0};
 var resizeQueued=false;
@@ -230,15 +230,6 @@ function layout(){
       u1:rand(.9,1.05),w:rand(2.2,5)*(W<760?.75:1),
       a:rand(.13,.28),rough:rand(.5,1.5),ink:Math.random()<.5?[196,116,100]:[92,128,192],
       jit:rand(1,3),k:rand(2,5),ph:rand(0,TAU)});
-  }
-
-  // Small patches of restless, cross-hatched scribble
-  scribbles=[];
-  for(i=0;i<13;i++){
-    var sk=rand(0,TAU),sn2=Math.round(rand(16,36));
-    scribbles.push({u:rand(.2,1.06),ang:sk,n:sn2,dir:rand(0,TAU),
-      spread:rand(8,22),len:rand(8,26),gain:rand(.8,1.6),
-      ink:Math.random()<.5?[186,116,108]:[130,120,178]});
   }
 
   // Stray marks near the rim, cut across the current: the unruly outside
@@ -481,34 +472,6 @@ function drawSweeps(){
     }
     ctx.strokeStyle=ink(s.ink,s.a);
     ctx.lineWidth=s.w;ctx.stroke();
-  }
-}
-
-function drawScribbles(){
-  var x0=cx+ox,y0=cy+oy,i,k,c,r,th,px,py,a0,off,l;
-  ctx.globalCompositeOperation='multiply';
-  ctx.lineCap='round';
-  for(i=0;i<scribbles.length;i++){
-    c=scribbles[i];
-    r=R*c.u;
-    th=c.ang+spin;
-    var pp=proj(th,r);
-    px=pp[0];
-    py=pp[1];
-    var g=c.gain*energy(th,c.u);
-    for(k=0;k<c.n;k++){
-      off=rand(-.5,.5)*c.spread;
-      var ox2=Math.cos(c.dir+Math.PI*.5)*off,oy2=Math.sin(c.dir+Math.PI*.5)*off;
-      a0=c.dir+rand(-.28,.28);
-      l=c.len*rand(.5,1.3);
-      ctx.beginPath();
-      ctx.moveTo(px+ox2+Math.cos(c.dir)*rand(-c.spread,c.spread),
-                 py+oy2+Math.sin(c.dir)*rand(-c.spread,c.spread)*.7);
-      ctx.lineTo(px+ox2+Math.cos(a0)*l,py+oy2+Math.sin(a0)*l*.75);
-      ctx.strokeStyle=ink(c.ink,rand(.12,.32)*g);
-      ctx.lineWidth=rand(1,2.6)*clamp(g,.5,1.5);
-      ctx.stroke();
-    }
   }
 }
 
@@ -755,7 +718,6 @@ function draw(){
   drawStrokes();
   drawStrays();
   drawSweeps();
-  drawScribbles();
   drawAccents();
   drawRings();
   drawCore();
