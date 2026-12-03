@@ -1,74 +1,81 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#071b30">
-  <meta name="description" content="MFWTW 的个人网站：智能科学与技术、GPU 计算与机器人探索。">
-  <title>MFWTW · 深海探索日志</title>
-  <style>
-    :root { color-scheme: dark; --muted:#a5c1cb; --mint:#81e6d1; }
-    * { box-sizing:border-box; }
-    html { scroll-behavior:smooth; }
-    body { margin:0; font-family:system-ui,-apple-system,"Microsoft YaHei",sans-serif; color:#e7f7f6; background:radial-gradient(ellipse at 75% 0%,#12465a 0,transparent 42%),linear-gradient(160deg,#071827,#082c3b 60%,#061a2b); line-height:1.7; }
-    a { color:inherit; }
-    .wrap { width:min(1080px,calc(100% - 40px)); margin:auto; }
-    header { display:flex; align-items:center; justify-content:space-between; gap:20px; padding:24px 0; }
-    .logo { font-weight:800; letter-spacing:.12em; text-decoration:none; color:var(--mint); }
-    nav { display:flex; gap:22px; font-size:14px; color:#c3dce1; }
-    nav a { text-decoration:none; } nav a:hover { color:var(--mint); }
-    .hero { padding:55px 0 36px; display:grid; grid-template-columns:1fr 1fr; align-items:center; gap:45px; }
-    .eyebrow { color:var(--mint); letter-spacing:.2em; font-size:12px; font-weight:700; }
-    h1 { font-size:clamp(38px,6vw,64px); line-height:1.17; margin:15px 0 20px; letter-spacing:-.04em; }
-    h1 span { color:#87e9d9; }
-    .intro { color:var(--muted); max-width:520px; font-size:16px; }
-    .actions { display:flex; flex-wrap:wrap; gap:12px; margin-top:27px; }
-    .button { display:inline-block; padding:11px 20px; border:1px solid #75e5d2; border-radius:9px; text-decoration:none; font-weight:700; font-size:14px; }
-    .button.primary { background:#80e5d3; color:#082634; } .button:hover { transform:translateY(-2px); }
-    .visual { border:1px solid #4ca49455; border-radius:18px; overflow:hidden; background:#0a3443; box-shadow:0 22px 70px #0005; }
-    .visual img { display:block; width:100%; height:auto; }
-    .caption { padding:12px 17px; color:#afd6d5; font-size:12px; letter-spacing:.08em; }
-    section { padding:54px 0; } .label { color:var(--mint); font-size:12px; letter-spacing:.16em; font-weight:700; }
-    h2 { font-size:28px; margin:8px 0 12px; } .sub { color:var(--muted); margin:0 0 27px; }
-    .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; }
-    .card { border:1px solid #82d2c42a; border-radius:14px; background:#b0ffed0a; padding:22px; }
-    .icon { font-size:24px; } .card h3 { font-size:16px; margin:8px 0 5px; } .card p { font-size:14px; color:var(--muted); margin:0; }
-    .github { display:flex; justify-content:space-between; align-items:center; gap:25px; border:1px solid #8ee9d440; border-radius:16px; padding:28px; background:#8ee9d409; }
-    .github h2 { margin:0 0 5px; } .github p { margin:0; color:var(--muted); }
-    footer { border-top:1px solid #b5e5dd20; padding:26px 0 35px; color:#8babb2; font-size:13px; text-align:center; }
-    @media(max-width:700px) { header { align-items:flex-start; } nav { gap:12px; } .hero { grid-template-columns:1fr; gap:30px; padding-top:35px; } .grid { grid-template-columns:repeat(2,1fr); } .github { align-items:flex-start; flex-direction:column; } }
-    @media(max-width:400px) { .grid { grid-template-columns:1fr; } nav { font-size:12px; } }
-    @media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<meta name="description" content="MFWTW 的个人网站：智能科学与技术、GPU 计算与机器人探索。">
+<title>MFWTW · 探索不止</title>
+<style>
+:root{color-scheme:light;--ink:#202638;--muted:#6f7687;--accent:#6657d9;--border:#e9eaf0}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:#fff;color:var(--ink);font-family:system-ui,-apple-system,"Microsoft YaHei",sans-serif;line-height:1.7}a{color:inherit}.wrap{width:min(1080px,calc(100% - 44px));margin:auto}
+header{display:flex;justify-content:space-between;align-items:center;padding:25px 0;border-bottom:1px solid var(--border)}.logo{text-decoration:none;font-size:16px;font-weight:800;letter-spacing:.12em}.logo span{color:var(--accent)}nav{display:flex;gap:25px;color:#686f80;font-size:14px}nav a{text-decoration:none}nav a:hover{color:var(--accent)}
+.hero{min-height:560px;display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:30px;padding:50px 0 65px}.eyebrow,.section-label{font:700 12px/1.5 ui-monospace,Consolas,monospace;letter-spacing:.16em;color:var(--accent)}h1{font-size:clamp(40px,6vw,64px);letter-spacing:-.05em;line-height:1.18;margin:18px 0 20px}h1 span{color:var(--accent)}.intro{max-width:480px;color:var(--muted);font-size:16px}.actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}.button{display:inline-block;padding:12px 19px;border:1px solid #dedee9;border-radius:9px;text-decoration:none;font-size:14px;font-weight:700;transition:transform .2s,box-shadow .2s}.button:hover{transform:translateY(-2px);box-shadow:0 8px 18px #29204412}.button:focus-visible,a:focus-visible{outline:3px solid #9c90ff;outline-offset:4px}.primary{background:#6254d6;color:white;border-color:#6254d6}
+.launchpad{height:410px;position:relative;overflow:hidden;border:1px solid #eeedf5;border-radius:22px;background:radial-gradient(circle at 50% 43%,#f4f2ff 0,white 65%);display:flex;justify-content:center;align-items:center}.stars{position:absolute;inset:0;color:#d5cef9;font:18px/1 monospace;pointer-events:none}.stars span{position:absolute}.rocket-wrap{position:relative;text-align:center;transform-origin:50% 40%;will-change:transform}.rocket{margin:0;color:#4c42a8;font:700 clamp(12px,1.65vw,18px)/1.22 ui-monospace,SFMono-Regular,Consolas,"Courier New",monospace;white-space:pre}.exhaust{height:90px;margin:0;color:#f09356;font:700 clamp(11px,1.5vw,16px)/1.2 ui-monospace,Consolas,monospace;white-space:pre;opacity:0}.status{position:absolute;bottom:22px;left:0;right:0;text-align:center;font:11px/1.5 ui-monospace,Consolas,monospace;letter-spacing:.12em;color:#a1a0b1}.launching .rocket-wrap{animation:launch 1.8s cubic-bezier(.35,0,.85,.65) forwards}.launching .exhaust{opacity:1;animation:flame .18s steps(2,end) infinite}.launching .status{opacity:0}@keyframes launch{0%{transform:translateY(0) scale(1)}25%{transform:translateY(-8px) scale(.96)}100%{transform:translateY(-360px) scale(.18)}}@keyframes flame{50%{opacity:.55;transform:scaleX(.85)}}
+section{padding:65px 0}h2{font-size:30px;letter-spacing:-.03em;margin:8px 0}.sub{color:var(--muted);margin:0 0 26px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.card{border:1px solid var(--border);border-radius:14px;padding:23px;background:#fff}.num{color:#aaa3ea;font:13px ui-monospace,Consolas,monospace}.card h3{font-size:16px;margin:15px 0 5px}.card p{font-size:14px;color:var(--muted);margin:0}.github{border:1px solid #e9e7fa;background:#faf9ff;border-radius:16px;padding:30px;display:flex;align-items:center;justify-content:space-between;gap:25px}.github h2{margin:0 0 5px}.github p{margin:0;color:var(--muted)}.github .actions{margin:0}footer{border-top:1px solid var(--border);padding:27px;text-align:center;font-size:13px;color:#969baa}
+@media(max-width:700px){nav{gap:14px}.hero{grid-template-columns:1fr;padding:50px 0 20px}.launchpad{height:340px}.rocket{font-size:15px}.grid{grid-template-columns:repeat(2,1fr)}.github{align-items:flex-start;flex-direction:column}section{padding:50px 0}}@media(max-width:400px){.grid{grid-template-columns:1fr}nav{font-size:12px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.launching .rocket-wrap,.launching .exhaust{animation:none}.button{transition:none}}
+</style>
 </head>
 <body>
-  <header class="wrap">
-    <a class="logo" href="#top">✦ MFWTW</a>
-    <nav aria-label="网站导航"><a href="#about">关于我</a><a href="#interests">探索领域</a><a href="#github">GitHub</a></nav>
-  </header>
-  <main id="top" class="wrap">
-    <div class="hero" id="about">
-      <div>
-        <div class="eyebrow">✦ WELCOME ABOARD · 欢迎登船</div>
-        <h1>你好，我是 <span>MFWTW</span><br>一起探索未知。</h1>
-        <p class="intro">智能科学与技术专业，热爱人工智能、机器人与算法。像潜水艇探索深海一样，在技术世界里保持好奇，持续前行。</p>
-        <div class="actions"><a class="button primary" href="https://github.com/MFWTW?tab=repositories">查看我的 GitHub 仓库 ↗</a><a class="button" href="#interests">了解我的兴趣 ↓</a></div>
-      </div>
-      <div class="visual"><img src="submarine.gif" alt="一艘潜水艇在海底航行，周围有气泡和小鱼"><div class="caption">✦ 正在航行 · 探索 AI 与机器人世界</div></div>
+<header class="wrap"><a class="logo" href="#top"><span>✳</span> MFWTW</a><nav aria-label="网站导航"><a href="#about">关于我</a><a href="#interests">探索领域</a><a href="#github">GitHub</a></nav></header>
+<main id="top" class="wrap">
+  <div class="hero" id="about">
+    <div><div class="eyebrow">✦ HELLO, WORLD / 你好，世界</div><h1>保持好奇，<br>向<span>未知</span>出发。</h1><p class="intro">你好，我是 MFWTW，智能科学与技术专业。喜欢人工智能、机器人和算法，也喜欢用代码探索更多可能。</p><div class="actions"><a class="button primary github-link" href="https://github.com/MFWTW">进入我的 GitHub ↗</a><a class="button" href="#interests">认识我的兴趣 ↓</a></div></div>
+    <div class="launchpad" id="launchpad" aria-label="由字符组成的火箭，点击 GitHub 链接后发射">
+      <div class="stars" aria-hidden="true"><span style="left:16%;top:22%">✳</span><span style="left:78%;top:19%">+</span><span style="left:83%;top:55%">·</span><span style="left:22%;top:63%">*</span><span style="left:70%;top:76%">✦</span></div>
+      <div class="rocket-wrap" aria-hidden="true"><pre class="rocket">          /\
+         /  \
+        / /\ \
+       / /  \ \
+      | |    | |
+      | | 0  | |
+      | |____| |
+      |  .--.  |
+      | | 01 | |
+      |  '--'  |
+     /|        |\
+    / |   /\   | \
+   /__|__/__\__|__\
+      /_/    \_\</pre><pre class="exhaust">        /\/\
+       / *  \
+      /  + * \
+      ~  ^  ~
+    .  o  .  o
+  .  o  .  o  .</pre></div>
+      <div class="status" id="status">READY FOR TAKEOFF · 准备就绪</div>
     </div>
-    <section id="interests">
-      <div class="label">01 / EXPLORATION</div><h2>我的探索领域</h2><p class="sub">从底层计算到智能感知，探索技术世界的不同深度。</p>
-      <div class="grid">
-        <article class="card"><div class="icon">⚡</div><h3>GPU 算子开发</h3><p>探索并行计算、高性能算子与计算优化。</p></article>
-        <article class="card"><div class="icon">🧠</div><h3>模型训练</h3><p>学习深度学习模型及其训练方法。</p></article>
-        <article class="card"><div class="icon">👁️</div><h3>视觉与图像处理</h3><p>探索如何让机器看见并理解世界。</p></article>
-        <article class="card"><div class="icon">🤖</div><h3>ROS 2</h3><p>探索机器人软件开发与系统协作。</p></article>
-        <article class="card"><div class="icon">🌊</div><h3>机器人仿真</h3><p>在虚拟世界中探索机器人的无限可能。</p></article>
-        <article class="card"><div class="icon">🧩</div><h3>算法开发</h3><p>用逻辑和创意解决有趣的问题。</p></article>
-      </div>
-    </section>
-    <section id="github"><div class="github"><div><div class="label">02 / OPEN SOURCE</div><h2>在 GitHub 上找到我</h2><p>欢迎看看我的仓库，一起交流、学习与探索。</p></div><div class="actions"><a class="button primary" href="https://github.com/MFWTW?tab=repositories">查看全部仓库 ↗</a><a class="button" href="https://github.com/MFWTW">GitHub 主页 ↗</a></div></div></section>
-  </main>
-  <footer>✦ MFWTW · 保持好奇，持续探索 ✦</footer>
+  </div>
+  <section id="interests"><div class="section-label">01 / EXPLORATION</div><h2>我的探索领域</h2><p class="sub">从底层计算到智能感知，一步步探索技术世界。</p><div class="grid">
+    <article class="card"><div class="num">01 / COMPUTING</div><h3>GPU 算子开发</h3><p>探索并行计算、高性能算子与计算优化。</p></article>
+    <article class="card"><div class="num">02 / AI</div><h3>模型训练</h3><p>学习深度学习模型及其训练方法。</p></article>
+    <article class="card"><div class="num">03 / VISION</div><h3>视觉与图像处理</h3><p>探索如何让机器看见并理解世界。</p></article>
+    <article class="card"><div class="num">04 / ROBOTICS</div><h3>ROS 2</h3><p>探索机器人软件开发与系统协作。</p></article>
+    <article class="card"><div class="num">05 / SIMULATION</div><h3>机器人仿真</h3><p>在虚拟世界中探索机器人的可能性。</p></article>
+    <article class="card"><div class="num">06 / ALGORITHMS</div><h3>算法开发</h3><p>用逻辑和创意解决有趣的问题。</p></article>
+  </div></section>
+  <section id="github"><div class="github"><div><div class="section-label">02 / OPEN SOURCE</div><h2>一起探索更多</h2><p>欢迎访问我的 GitHub，查看仓库、交流与学习。</p></div><div class="actions"><a class="button primary github-link" href="https://github.com/MFWTW?tab=repositories">查看全部仓库 ↗</a><a class="button github-link" href="https://github.com/MFWTW">GitHub 主页 ↗</a></div></div></section>
+</main><footer>✳ MFWTW · 保持好奇，持续探索</footer>
+<script>
+(function(){
+  const pad=document.getElementById('launchpad');
+  const status=document.getElementById('status');
+  let launching=false;
+  document.querySelectorAll('.github-link').forEach(function(link){
+    link.addEventListener('click',function(event){
+      if(event.defaultPrevented || event.button!==0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.target==='_blank') return;
+      if(window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      event.preventDefault();
+      if(launching) return;
+      launching=true;
+      pad.scrollIntoView({behavior:'smooth',block:'center'});
+      status.textContent='LAUNCHING · 正在出发';
+      window.setTimeout(function(){pad.classList.add('launching');},350);
+      window.setTimeout(function(){window.location.assign(link.href);},2150);
+    });
+  });
+  window.addEventListener('pageshow',function(){launching=false;pad.classList.remove('launching');status.textContent='READY FOR TAKEOFF · 准备就绪';});
+})();
+</script>
 </body>
 </html>
