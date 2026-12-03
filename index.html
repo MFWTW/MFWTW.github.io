@@ -119,7 +119,7 @@ var TAU=Math.PI*2,ARMS=4,TWIST=2.85;
 var reduce=window.matchMedia?window.matchMedia('(prefers-reduced-motion: reduce)'):null;
 var W=0,H=0,DPR=1,cx=0,cy=0,R=0,tilt=.6,uIn=.095,ox=0,oy=0;
 var paperGrad,vigGrad,hazes=[],grain=null;
-var strokes=[],core=[],specks=[],planets=[],rings=[],accents=[],sweeps=[],scribbles=[];
+var strokes=[],core=[],specks=[],planets=[],rings=[],accents=[],sweeps=[],scribbles=[],strays=[];
 var spin=0,time=0,last=0,raf=0,running=false;
 var mouse={x:0,y:0,tx:0,ty:0};
 var resizeQueued=false;
@@ -210,11 +210,14 @@ function layout(){
     var len=rand(.04,.26)*(1.25-u0);
     var dz=rand(-.45,.45);
     strokes.push({arm:i%ARMS,du:dz,u0:u0,u1:Math.min(u0+len,1.06),
-      w:rand(.45,1.8)*(W<760?.85:1),a:rand(.1,.34),
+      w:rand(.45,1.8)*(W<760?.85:1),a:rand(.1,.34),rough:rand(.6,1.9),
       ink:zoneInk((i%ARMS)*TAU/ARMS+dz),
       midU:(u0+Math.min(u0+len,1.06))*.5,
       midTh:(i%ARMS)*TAU/ARMS+dz+TWIST*Math.log((u0+Math.min(u0+len,1.06))*.5),
-      jit:rand(.8,3.4),k:rand(2,7),ph:rand(0,TAU)});
+      rough:rand(.6,1.9),
+      gapAt:Math.random()<.55?rand(0,.72):2,
+      gapW:Math.random()<.55?rand(.08,.26):0,
+      jit:rand(.8,3.6),k:rand(2,7),ph:rand(0,TAU)});
   }
 
   // Long confident sweeps: the bold passages, pressed hard along the swirl
@@ -222,7 +225,7 @@ function layout(){
   for(i=0;i<7;i++){
     sweeps.push({arm:i%ARMS,du:rand(-.16,.16),u0:uIn*rand(.75,1.25),
       u1:rand(.9,1.05),w:rand(2.2,5)*(W<760?.75:1),
-      a:rand(.16,.32),ink:Math.random()<.5?[196,116,100]:[92,128,192],
+      a:rand(.13,.28),rough:rand(.5,1.5),ink:Math.random()<.5?[196,116,100]:[92,128,192],
       jit:rand(1,3),k:rand(2,5),ph:rand(0,TAU)});
   }
 
@@ -235,6 +238,15 @@ function layout(){
       ink:Math.random()<.5?[186,116,108]:[130,120,178]});
   }
 
+  // Stray marks near the rim, cut across the current: the unruly outside
+  strays=[];
+  var stn=Math.round(clamp(W*H/9000,40,110));
+  for(i=0;i<stn;i++){
+    strays.push({u:rand(.72,1.2),ang:rand(0,TAU),len:rand(.02,.11),
+      w:rand(.6,2)*(W<760?.8:1),a:rand(.08,.28),
+      tilt2:rand(-.55,.55),ink:zoneInk(rand(0,TAU))});
+  }
+
   // Lines tightening into the funnel
   core=[];
   var cn=Math.round(clamp(W*H/4200,120,320));
@@ -242,7 +254,7 @@ function layout(){
     var cu0=uIn*rand(.25,1.7),cu1=cu0+uIn*rand(.2,1.4);
     core.push({arm:i%ARMS,du:rand(-.34,.34),u0:cu0,u1:Math.min(cu1,uIn*2.2),
       w:rand(.6,2.2)*(W<760?.85:1),a:rand(.1,.3),
-      ink:Math.random()<.6?[104,120,156]:[146,138,176],
+      rough:.35,ink:Math.random()<.6?[104,120,156]:[146,138,176],
       jit:rand(.3,1.5),k:rand(2,6),ph:rand(0,TAU)});
   }
 
@@ -333,27 +345,45 @@ function drawHaze(){
   ctx.globalCompositeOperation='source-over';
 }
 
+// How unruly the marks are at a given radius: wild at the rim, calm at the eye
+function chaosAt(u){
+  var a=uIn*.99,b=1.08;
+  var c=clamp((u-a)/(b-a),0,1);
+  return Math.pow(c,1.5);
+}
+
 function spiralPoint(st,t,x0,y0){
-  var u=st.u0+(st.u1-st.u0)*t,r=R*u,lr=Math.log(u);
-  var th=st.arm*TAU/ARMS+TWIST*lr+spin+st.du;
-  var wob=Math.sin(lr*st.k+st.ph+spin*.35)*st.jit;
+  var u=st.u0+(st.u1-st.u0)*t,r=R*u,lr=Math.log(u),k=chaosAt(u)*(st.rough||1);
+  var th=st.arm*TAU/ARMS+TWIST*lr+spin+st.du*(.1+1.9*k)
+        +Math.sin(lr*st.k*3.7+st.ph*1.9)*.05*k
+        +Math.sin(lr*st.k*6.1+st.ph*3.3)*.11*k;
+  r*=1+Math.sin(lr*st.k*3.1+st.ph*1.7)*.055*k;
+  var wob=(Math.sin(lr*st.k+st.ph+spin*.35)
+          +Math.sin(lr*st.k*2.9+st.ph*2.3)*.55)*st.jit*(.08+1.7*k);
   var nx=Math.cos(th+Math.PI/2)*wob,ny=Math.sin(th+Math.PI/2)*wob*tilt;
   return [x0+Math.cos(th)*r+nx,y0+Math.sin(th)*r*tilt+ny];
 }
 
 function drawStrokes(){
-  var x0=cx+ox,y0=cy+oy,i,j,st,pt,n=18,e;
+  var x0=cx+ox,y0=cy+oy,i,j,st,pt,n=18,e,t2;
   ctx.globalCompositeOperation='multiply';
   ctx.lineCap='round';
   ctx.lineJoin='round';
   for(i=0;i<strokes.length;i++){
     st=strokes[i];
     e=energy(st.midTh+spin,st.midU);
+    var gaps=st.gapW>0?[st.gapAt,st.gapAt+st.gapW]:null,ingap=false;
     // soft broad pass
     ctx.beginPath();
     for(j=0;j<=n;j++){
-      pt=spiralPoint(st,j/n,x0,y0);
-      if(j)ctx.lineTo(pt[0],pt[1]);else ctx.moveTo(pt[0],pt[1]);
+      t2=j/n;
+      if(gaps&&t2>gaps[0]&&t2<gaps[1]){
+        ingap=true;
+        continue;
+      }
+      pt=spiralPoint(st,t2,x0,y0);
+      if(ingap||j===0){ctx.moveTo(pt[0],pt[1]);ingap=false;}
+      else ctx.lineTo(pt[0],pt[1]);
     }
     ctx.strokeStyle=ink(st.ink,st.a*(.16+.1*Math.sin(time*.6+st.ph))*(.3+1.2*e));
     ctx.lineWidth=st.w*1.3*(.7+.8*e);
@@ -374,6 +404,21 @@ function energy(th,u){
   var e=.5+.34*w1+.2*w2;
   e=e*(.55+.85*band);
   return clamp(.12+e,0,1.7);
+}
+
+function drawStrays(){
+  var x0=cx+ox,y0=cy+oy,i,s,r,a0;
+  ctx.globalCompositeOperation='multiply';
+  ctx.lineCap='round';
+  for(i=0;i<strays.length;i++){
+    s=strays[i];
+    r=R*s.u;
+    a0=s.ang+spin;
+    ctx.beginPath();
+    ctx.ellipse(x0,y0,r,r*tilt,0,a0+s.tilt2,a0+s.tilt2+s.len);
+    ctx.strokeStyle=ink(s.ink,s.a);
+    ctx.lineWidth=s.w;ctx.stroke();
+  }
 }
 
 function drawSweeps(){
@@ -607,6 +652,7 @@ function draw(){
   drawPaper();
   drawHaze();
   drawStrokes();
+  drawStrays();
   drawSweeps();
   drawScribbles();
   drawAccents();
