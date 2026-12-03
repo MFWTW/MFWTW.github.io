@@ -124,6 +124,8 @@ var strokes=[],core=[],specks=[],planets=[],rings=[],accents=[],sweeps=[],strays
 var spin=0,time=0,last=0,raf=0,running=false;
 var mouse={x:0,y:0,tx:0,ty:0};
 var resizeQueued=false;
+var layerA=null,layerB=null,lctxB=null,lMarg=0,lAngle=0,lDirty=true,layerStep=.11;
+var lBuild=null,lBuildIdx=0,lTarget=0,lBudget=4;
 
 function rand(a,b){return a+Math.random()*(b-a);}
 function clamp(v,a,b){return v<a?a:v>b?b:v;}
@@ -168,7 +170,7 @@ function layout(){
   var rect=cv.getBoundingClientRect?cv.getBoundingClientRect():null;
   W=Math.max(1,Math.round((rect&&rect.width)||window.innerWidth||1));
   H=Math.max(1,Math.round((rect&&rect.height)||window.innerHeight||1));
-  DPR=Math.min(2,window.devicePixelRatio||1);
+  DPR=Math.min(1.5,window.devicePixelRatio||1);
   cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);
   ctx.setTransform(DPR,0,0,DPR,0,0);
   var narrow=W<860;
@@ -207,7 +209,7 @@ function layout(){
   // Pencil strokes riding the spiral: airy, thin, with paper showing through
   buildZones();
   strokes=[];
-  var sn=Math.round(clamp(W*H/760,620,1500));
+  var sn=Math.round(clamp(W*H/1050,520,1150));
   for(i=0;i<sn;i++){
     var u0=uIn*rand(1.02,1.9)+Math.pow(Math.random(),1.1)*(1.02-uIn*1.9);
     var len=rand(.04,.26)*(1.25-u0);
@@ -254,7 +256,7 @@ function layout(){
 
   // Pencil crumbs and star specks scattered along the arms
   specks=[];
-  var spn=Math.round(clamp(W*H/2400,260,700));
+  var spn=Math.round(clamp(W*H/2300,300,640));
   for(i=0;i<spn;i++){
     var su=Math.pow(Math.random(),.7)*2.05+.05;
     specks.push({u:su,arm:i%ARMS,spread:rand(-.55,.55),
@@ -288,7 +290,7 @@ function layout(){
 
   // The throat itself: fine hairlines and graphite crumbs drawn in tight
   throat=[];
-  var tn=Math.round(clamp(W*H/3000,220,460));
+  var tn=Math.round(clamp(W*H/4000,190,340));
   for(i=0;i<tn;i++){
     var tu=uIn*(.42+Math.pow(Math.random(),1.5)*2.4);
     throat.push({u:tu,ang:rand(0,TAU),
@@ -296,7 +298,7 @@ function layout(){
       a:rand(.16,.46),ink:Math.random()<.6?[96,110,144]:[126,132,162]});
   }
   crumbs=[];
-  for(i=0;i<Math.round(tn*.5);i++){
+  for(i=0;i<Math.round(tn*.4);i++){
     crumbs.push({u:uIn*rand(.4,2.9),ang:rand(0,TAU),r:rand(.5,2.1),a:rand(.18,.55)});
   }
 
@@ -310,6 +312,19 @@ function layout(){
   }
 
   grain=makeGrain();
+
+  // Offscreen layer for the heavy, slowly rotating pencil work
+  lMarg=Math.round(Math.max(W,H)*.13);
+  var lw=Math.ceil((W+lMarg*2)*DPR),lh=Math.ceil((H+lMarg*2)*DPR);
+  if(!layerA||layerA.width!==lw||layerA.height!==lh){
+    layerA=document.createElement('canvas');
+    layerA.width=lw;layerA.height=lh;
+    layerB=document.createElement('canvas');
+    layerB.width=lw;layerB.height=lh;
+  }
+  lctxB=layerB.getContext('2d');
+  lctxB.setTransform(DPR,0,0,DPR,lMarg*DPR,lMarg*DPR);
+  lBuild=null;lBuildIdx=0;lDirty=true;
 
   rings=[];
   for(i=0;i<Math.round(clamp(W*H/9000,50,150));i++){
@@ -400,12 +415,13 @@ function spiralPoint(st,t,x0,y0){
   return [p[0]+nx*cosR-ny*sinR, p[1]+nx*sinR+ny*cosR];
 }
 
-function drawStrokes(){
-  var x0=cx+ox,y0=cy+oy,i,j,st,pt,n=26,e,t2;
+function drawStrokes(from,to){
+  var x0=cx+ox,y0=cy+oy,i,j,st,pt,n=20,e,t2;
   ctx.globalCompositeOperation='multiply';
   ctx.lineCap='round';
   ctx.lineJoin='round';
-  for(i=0;i<strokes.length;i++){
+  var i0=from||0,i1=to===undefined?strokes.length:to;
+  for(i=i0;i<i1;i++){
     st=strokes[i];
     e=energy(st.midTh+spin,st.midU);
     var gaps=st.gapW>0?[st.gapAt,st.gapAt+st.gapW]:null,ingap=false;
@@ -475,7 +491,7 @@ function drawSweeps(){
   }
 }
 
-function drawCore(){
+function drawCore(from,to){
   var x0=cx+ox,y0=cy+oy,i,j,c,pt,n=10,base=R*uIn;
   ctx.globalCompositeOperation='multiply';
   ctx.lineCap='round';
@@ -531,7 +547,7 @@ function drawRings(){
   }
 }
 
-function drawThroat(){
+function drawThroat(from,to){
   var x0=cx+ox,y0=cy+oy,i,t,c;
   // a soft graphite smudge deep in the funnel
   ctx.globalCompositeOperation='multiply';
@@ -711,17 +727,90 @@ function drawGrain(){
   ctx.fillRect(0,0,W,H);
 }
 
+function layerSteps(){
+  var k=Math.max(4,Math.ceil(strokes.length/130)),i,steps=[];
+  for(i=0;i<k;i++){
+    steps.push((function(a,b){return function(){drawStrokes(a,b);};})(
+      Math.floor(strokes.length*i/k),Math.floor(strokes.length*(i+1)/k)));
+  }
+  k=Math.max(2,Math.ceil(core.length/120));
+  for(i=0;i<k;i++){
+    steps.push((function(a,b){return function(){drawCore(a,b);};})(
+      Math.floor(core.length*i/k),Math.floor(core.length*(i+1)/k)));
+  }
+  k=Math.max(2,Math.ceil(throat.length/110));
+  for(i=0;i<k;i++){
+    steps.push((function(a,b){return function(){drawThroat(a,b);};})(
+      Math.floor(throat.length*i/k),Math.floor(throat.length*(i+1)/k)));
+  }
+  steps.push(function(){drawStrays();});
+  steps.push(function(){drawSweeps();});
+  steps.push(function(){drawAccents();});
+  steps.push(function(){drawRings();});
+  return steps;
+}
+
+function runStep(){
+  var c=ctx,sox=ox,soy=oy;
+  ox=0;oy=0;
+  ctx=lctxB;
+  lBuild[lBuildIdx++]();
+  ctx=c;
+  ox=sox;oy=soy;
+}
+
+function startBuild(){
+  lctxB.globalCompositeOperation='source-over';
+  lctxB.globalAlpha=1;
+  lctxB.fillStyle='#ffffff';
+  lctxB.fillRect(-lMarg,-lMarg,W+lMarg*2,H+lMarg*2);
+  lBuild=layerSteps();
+  lBuildIdx=0;
+  lTarget=spin;
+}
+
+function finishBuild(){
+  var t=layerA;layerA=layerB;layerB=t;
+  lctxB=layerB.getContext('2d');
+  lctxB.setTransform(DPR,0,0,DPR,lMarg*DPR,lMarg*DPR);
+  lAngle=lTarget;
+  lBuild=null;
+  lDirty=false;
+}
+
+function buildAll(){
+  if(!lBuild)startBuild();
+  while(lBuild&&lBuildIdx<lBuild.length)runStep();
+  finishBuild();
+}
+
+function buildChunk(budget){
+  if(!lBuild)return;
+  var t0=Date.now();
+  while(lBuild&&lBuildIdx<lBuild.length){
+    runStep();
+    if(Date.now()-t0>budget)break;
+  }
+  if(lBuild&&lBuildIdx>=lBuild.length)finishBuild();
+}
+
 function draw(){
   ox=mouse.x*9;oy=mouse.y*7;
+  if(!lBuild&&(lDirty||!layerA||Math.abs(spin-lAngle)>layerStep))startBuild();
+  if(lBuild){ if(running)buildChunk(lBudget); else buildAll(); }
   drawPaper();
   drawHaze();
-  drawStrokes();
-  drawStrays();
-  drawSweeps();
-  drawAccents();
-  drawRings();
-  drawCore();
-  drawThroat();
+  if(layerA){
+    ctx.save();
+    ctx.globalCompositeOperation='multiply';
+    ctx.translate(ox,oy);
+    ctx.translate(cx,cy);
+    ctx.rotate(spin-lAngle);
+    ctx.translate(-cx,-cy);
+    ctx.drawImage(layerA,-lMarg,-lMarg,W+lMarg*2,H+lMarg*2);
+    ctx.restore();
+    ctx.globalCompositeOperation='source-over';
+  }
   drawDebris();
   drawSpecks();
   drawPlanets();
@@ -793,6 +882,7 @@ function onVisibility(){
 
 layout();
 if(reduce&&reduce.matches){
+  buildAll();
   draw();
 }else{
   draw();
