@@ -120,7 +120,7 @@ var reduce=window.matchMedia?window.matchMedia('(prefers-reduced-motion: reduce)
 var W=0,H=0,DPR=1,cx=0,cy=0,R=0,tilt=.3,uIn=.095,ox=0,oy=0;
 var ROT=-.17,cosR=Math.cos(ROT),sinR=Math.sin(ROT),NEAR=1.3,FAR=.7;
 var paperGrad,vigGrad,hazes=[],grain=null;
-var strokes=[],core=[],specks=[],planets=[],rings=[],accents=[],sweeps=[],scribbles=[],strays=[];
+var strokes=[],core=[],specks=[],planets=[],rings=[],accents=[],sweeps=[],scribbles=[],strays=[],debris=[],throat=[],crumbs=[];
 var spin=0,time=0,last=0,raf=0,running=false;
 var mouse={x:0,y:0,tx:0,ty:0};
 var resizeQueued=false;
@@ -293,6 +293,29 @@ function layout(){
         ang:aa+rand(-.12,.12),len:rand(.02,.07),
         w:rand(.8,2.2)*(W<760?.8:1),a:rand(.22,.5),ink:aink});
     }
+  }
+
+  // The throat itself: fine hairlines and graphite crumbs drawn in tight
+  throat=[];
+  var tn=Math.round(clamp(W*H/3000,220,460));
+  for(i=0;i<tn;i++){
+    var tu=uIn*(.42+Math.pow(Math.random(),1.5)*2.4);
+    throat.push({u:tu,ang:rand(0,TAU),
+      len:rand(.12,.7),w:rand(.6,1.6)*(W<760?.85:1),
+      a:rand(.16,.46),ink:Math.random()<.6?[96,110,144]:[126,132,162]});
+  }
+  crumbs=[];
+  for(i=0;i<Math.round(tn*.5);i++){
+    crumbs.push({u:uIn*rand(.4,2.9),ang:rand(0,TAU),r:rand(.5,2.1),a:rand(.18,.55)});
+  }
+
+  // Filaments falling into the throat: they keep moving inward, accelerating
+  debris=[];
+  var dn=Math.round(clamp(W*H/9000,45,110));
+  for(i=0;i<dn;i++){
+    debris.push({th:rand(0,TAU),u:rand(.08,1.05),sp:rand(.5,1.5),
+      len:rand(.012,.05),w:rand(.5,1.6)*(W<760?.8:1),
+      a:rand(.12,.42),ink:pencil()});
   }
 
   grain=makeGrain();
@@ -545,6 +568,59 @@ function drawRings(){
   }
 }
 
+function drawThroat(){
+  var x0=cx+ox,y0=cy+oy,i,t,c;
+  // a soft graphite smudge deep in the funnel
+  ctx.globalCompositeOperation='multiply';
+  var sg=ctx.createRadialGradient(x0,y0,R*uIn*.1,x0,y0,R*uIn*2.6);
+  sg.addColorStop(0,'rgba(120,134,164,.06)');
+  sg.addColorStop(.55,'rgba(146,158,186,.04)');
+  sg.addColorStop(1,'rgba(186,196,216,0)');
+  ctx.fillStyle=sg;
+  ctx.beginPath();arcPath(R*uIn*2.4,-Math.PI,Math.PI);ctx.closePath();ctx.fill();
+  // the lip of the funnel: a faint darker collar so the hole reads as a dip
+  var ring=ctx.createRadialGradient(x0,y0,R*uIn*.55,x0,y0,R*uIn*3.1);
+  ring.addColorStop(0,'rgba(120,132,160,0)');
+  ring.addColorStop(.45,'rgba(122,134,164,.045)');
+  ring.addColorStop(.78,'rgba(140,150,178,.025)');
+  ring.addColorStop(1,'rgba(186,196,216,0)');
+  ctx.fillStyle=ring;
+  ctx.beginPath();arcPath(R*uIn*3,-Math.PI,Math.PI);ctx.closePath();ctx.fill();
+  ctx.globalCompositeOperation='multiply';
+  ctx.lineCap='round';
+  for(i=0;i<throat.length;i++){
+    t=throat[i];
+    ctx.beginPath();
+    arcPath(R*t.u,t.ang+spin*1.25,t.ang+spin*1.25+t.len);
+    ctx.strokeStyle=ink(t.ink,t.a);
+    ctx.lineWidth=t.w;ctx.stroke();
+  }
+  for(i=0;i<crumbs.length;i++){
+    c=crumbs[i];
+    var q=proj(c.ang+spin*1.25,R*c.u);
+    ctx.fillStyle='rgba(112,124,152,'+c.a.toFixed(3)+')';
+    ctx.beginPath();ctx.arc(q[0],q[1],c.r,0,TAU);ctx.fill();
+  }
+}
+
+function drawDebris(){
+  var i,d,j,n=5,pt,u,th;
+  ctx.globalCompositeOperation='multiply';
+  ctx.lineCap='round';
+  for(i=0;i<debris.length;i++){
+    d=debris[i];
+    ctx.beginPath();
+    for(j=0;j<=n;j++){
+      u=d.u+d.len*(j/n);
+      th=d.th+TWIST*Math.log(u)+spin*1.4;
+      pt=proj(th,R*u);
+      if(j)ctx.lineTo(pt[0],pt[1]);else ctx.moveTo(pt[0],pt[1]);
+    }
+    ctx.strokeStyle=ink(d.ink,d.a*(.35+.65*(1-d.u)));
+    ctx.lineWidth=d.w;ctx.stroke();
+  }
+}
+
 function drawSpecks(){
   var x0=cx+ox,y0=cy+oy,i,p,r,a,th,x,y;
   ctx.globalCompositeOperation='multiply';
@@ -683,6 +759,8 @@ function draw(){
   drawAccents();
   drawRings();
   drawCore();
+  drawThroat();
+  drawDebris();
   drawSpecks();
   drawPlanets();
   drawGrain();
@@ -700,6 +778,13 @@ function loop(ts){
 function step(dt){
   spin+=dt*.055;
   time+=dt;
+  var i2,d2;
+  for(i2=0;i2<debris.length;i2++){
+    d2=debris[i2];
+    d2.u-=d2.sp*dt*(.05+.5*(1-d2.u));
+    d2.th+=dt*.16*(.6+d2.u);
+    if(d2.u<.055){d2.u=1.02+Math.random()*.1;d2.th=rand(0,TAU);}
+  }
   mouse.x+=(mouse.tx-mouse.x)*Math.min(1,dt*4);
   mouse.y+=(mouse.ty-mouse.y)*Math.min(1,dt*4);
 }
