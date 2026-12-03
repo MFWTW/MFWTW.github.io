@@ -16,6 +16,7 @@ a:focus-visible{outline:2px solid var(--accent);outline-offset:5px}
 .wrap{width:min(1320px,calc(100% - 104px));margin:auto}
 .stage{position:relative;min-height:100vh;min-height:100svh;overflow:hidden;isolation:isolate;background:var(--paper)}
 #cosmos{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:0}
+#orbs{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:2;pointer-events:none}
 .scrim{position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(90deg,rgba(251,249,242,.99) 0%,rgba(251,249,242,.96) 28%,rgba(251,249,242,.7) 44%,rgba(251,249,242,.18) 60%,rgba(251,249,242,0) 76%),linear-gradient(0deg,var(--paper) 0%,rgba(251,249,242,.55) 8%,rgba(251,249,242,0) 26%),linear-gradient(180deg,rgba(251,249,242,.85) 0%,rgba(251,249,242,0) 16%)}
 header{position:relative;z-index:2;height:92px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}
 .brand{text-decoration:none;font-size:13.5px;font-weight:750;letter-spacing:.24em;display:flex;align-items:center;color:var(--ink)}
@@ -88,6 +89,7 @@ html{scroll-behavior:auto}
 <section class="stage" id="top">
   <canvas id="cosmos" aria-hidden="true"></canvas>
   <div class="scrim" aria-hidden="true"></div>
+  <canvas id="orbs" aria-hidden="true"></canvas>
   <header class="wrap"><a class="brand" href="#top"><i></i>MFWTW</a><nav aria-label="网站导航"><a href="#about">关于</a><a href="#explore">探索领域</a><a href="https://github.com/MFWTW" target="_blank" rel="noopener noreferrer">GitHub ↗</a></nav></header>
   <div class="hero wrap"><div class="hero-copy">
     <div class="eyebrow">The abyss of stars</div>
@@ -114,6 +116,9 @@ var cv=document.getElementById('cosmos');
 if(!cv||typeof cv.getContext!=='function')return;
 var ctx=cv.getContext('2d');
 if(!ctx)return;
+var orb=document.getElementById('orbs');
+var octx=orb&&typeof orb.getContext==='function'?orb.getContext('2d'):null;
+if(octx===ctx)octx=null;
 
 var TAU=Math.PI*2,ARMS=4,TWIST=2.85;
 var reduce=window.matchMedia?window.matchMedia('(prefers-reduced-motion: reduce)'):null;
@@ -172,6 +177,7 @@ function layout(){
   H=Math.max(1,Math.round((rect&&rect.height)||window.innerHeight||1));
   DPR=Math.min(1.5,window.devicePixelRatio||1);
   cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);
+  if(orb){orb.width=cv.width;orb.height=cv.height;}
   ctx.setTransform(DPR,0,0,DPR,0,0);
   var narrow=W<860;
   cx=W*(narrow?.5:.63);
@@ -267,12 +273,18 @@ function layout(){
   // Planets: soft pencil discs with a sketchy outline
   var pn=narrow?.8:1;
   planets=[
-    {nx:.845,ny:.63,rad:Math.max(13,H*.052*pn),rot:-.32,ring:true,moon:true,
-     wash:['#c2d2e6','#8199b8'],dark:[46,58,86],phase:.6,drift:narrow?5:9,par:16},
-    {nx:.665,ny:.175,rad:Math.max(7,H*.021*pn),rot:0,ring:false,moon:false,
-     wash:['#dee2c8','#b0b890'],dark:[78,86,60],phase:2.1,drift:narrow?8:16,par:24},
-    {nx:.925,ny:.24,rad:Math.max(5,H*.013*pn),rot:0,ring:false,moon:false,
-     wash:['#e6cbb6','#bd8f70'],dark:[104,74,52],phase:4.2,drift:narrow?10:20,par:30}
+    {nx:.862,ny:.242,rad:Math.max(16,H*.058*pn),rot:-.34,ring:true,moon:true,
+     lit:'#fbfdff',mid:'#cfe0f4',deep:'#8fb0d6',shade:'#6a8cb8',
+     deep2:[94,124,168],shade2:[74,102,146],dark:[70,92,128],ringInk:[120,140,170],
+     phase:.6,drift:narrow?5:9,par:16},
+    {nx:.498,ny:.112,rad:Math.max(10,H*.031*pn),rot:0,ring:false,moon:false,
+     lit:'#fdfff6',mid:'#e4ecc4',deep:'#c0cd94',shade:'#a3b077',
+     deep2:[150,164,112],shade2:[126,140,92],dark:[104,116,74],ringInk:[150,160,120],
+     phase:2.1,drift:narrow?8:16,par:24},
+    {nx:.168,ny:.196,rad:Math.max(10,H*.026*pn),rot:0,ring:false,moon:false,
+     lit:'#fff8f0',mid:'#f3d9c2',deep:'#dab08c',shade:'#c0916c',
+     deep2:[190,146,112],shade2:[168,124,92],dark:[140,102,74],ringInk:[190,158,128],
+     phase:4.2,drift:narrow?10:20,par:30}
   ];
 
   // A few darker pencil accents: short hatches the hand pressed harder
@@ -622,73 +634,103 @@ function drawSpecks(){
 }
 
 function drawPlanet(p){
-  var x=p.x,y=p.y,r=p.rad,i,k;
-  ctx.globalCompositeOperation='multiply';
-  // pale pencil wash
-  var body=ctx.createRadialGradient(x-r*.34,y-r*.36,r*.08,x,y,r);
-  body.addColorStop(0,p.wash[0]);
-  body.addColorStop(1,p.wash[1]);
+  var x=p.x,y=p.y,r=p.rad,k;
+
+  // eraser halo: paper wiped clean around the body so no pencil line crosses it
+  var clear=ctx.createRadialGradient(x,y,r*.95,x,y,r*1.62);
+  clear.addColorStop(0,'rgba(250,246,235,.8)');
+  clear.addColorStop(.6,'rgba(250,246,235,.66)');
+  clear.addColorStop(.84,'rgba(250,246,235,.26)');
+  clear.addColorStop(1,'rgba(250,246,235,0)');
+  ctx.globalCompositeOperation='source-over';
+  ctx.fillStyle=clear;
+  ctx.beginPath();ctx.arc(x,y,r*1.62,0,TAU);ctx.fill();
+
+  // opaque, brightly lit body: light from the upper left
+  var body=ctx.createRadialGradient(x-r*.42,y-r*.46,r*.06,x+r*.18,y+r*.22,r*1.32);
+  body.addColorStop(0,p.lit);
+  body.addColorStop(.26,p.mid);
+  body.addColorStop(.62,p.deep);
+  body.addColorStop(1,p.shade);
   ctx.fillStyle=body;
   ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.fill();
 
-  // hatched shading, clipped to the disc: latitude arcs, like a pencil study
   ctx.save();
   ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.clip();
-  var rows=Math.max(5,Math.round(r/5));
+
+  // a few latitude arcs, very light: the planet keeps its own face
+  var rows=Math.max(4,Math.round(r/9));
   for(k=0;k<=rows;k++){
-    var lat=-.92+1.84*k/rows;
-    var yy=y+r*lat*.92,rw=r*Math.sqrt(Math.max(.02,1-lat*lat));
-    var press=.07+.1*Math.max(0,(lat+.2)/1.2)*(.65+.35*Math.random());
+    var lat=-.8+1.6*k/rows;
+    var yy=y+r*lat*.9,rw=r*Math.sqrt(Math.max(.02,1-lat*lat));
     ctx.beginPath();
-    ctx.ellipse(x,yy,rw,Math.max(.8,rw*.26),0,Math.PI*.08,Math.PI*.92);
-    ctx.strokeStyle=ink(p.dark,press);
-    ctx.lineWidth=Math.max(.9,r/26);
+    ctx.ellipse(x,yy,rw,Math.max(.7,rw*.24),0,Math.PI*.1,Math.PI*.9);
+    ctx.strokeStyle='rgba('+p.dark.join(',')+','+(.05+.05*(1-Math.abs(lat)))+')';
+    ctx.lineWidth=Math.max(.8,r/30);
     ctx.stroke();
   }
-  // a few short cross strokes on the shadow side, so the form turns
-  for(k=0;k<6;k++){
-    var cx0=x+r*.3+r*.5*Math.random(),cy0=y+r*.05+r*.55*Math.random();
-    ctx.beginPath();
-    ctx.moveTo(cx0-r*.07,cy0-r*.05);
-    ctx.lineTo(cx0+r*.07,cy0+r*.05);
-    ctx.strokeStyle=ink(p.dark,.08+.1*Math.random());
-    ctx.lineWidth=Math.max(.8,r/24);
-    ctx.stroke();
-  }
-  // darker crescent on the lower right, like shaded pencil
-  var shade=ctx.createRadialGradient(x+r*.5,y+r*.55,r*.1,x,y,r*1.15);
-  shade.addColorStop(0,'rgba(0,0,0,0)');
-  shade.addColorStop(.7,'rgba(0,0,0,0)');
-  shade.addColorStop(1,ink(p.dark,.22));
+
+  // terminator: shading only on the far lower-right limb
+  var shade=ctx.createRadialGradient(x-r*.35,y-r*.4,r*.2,x,y,r*1.05);
+  shade.addColorStop(0,'rgba(255,255,255,0)');
+  shade.addColorStop(.62,'rgba(255,255,255,0)');
+  shade.addColorStop(.86,'rgba('+p.deep2.join(',')+',.30)');
+  shade.addColorStop(1,'rgba('+p.shade2.join(',')+',.66)');
   ctx.fillStyle=shade;
+  ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.fill();
+
+  // light spill on the lit limb
+  var la=clamp(.04+r*.004,.06,.28);
+  var lift=ctx.createRadialGradient(x-r*.5,y-r*.54,r*.1,x-r*.5,y-r*.54,r*1.0);
+  lift.addColorStop(0,'rgba(255,255,255,'+la+')');
+  lift.addColorStop(.5,'rgba(255,255,255,'+(la*.26)+')');
+  lift.addColorStop(1,'rgba(255,255,255,0)');
+  ctx.fillStyle=lift;
   ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.fill();
   ctx.restore();
 
-  // sketchy contour, drawn two or three times like a real pencil outline
-  ctx.globalCompositeOperation='source-over';
-  ctx.beginPath();
-  ctx.ellipse(x+.7,y+.6,r*.995,r,0,0,TAU);
-  ctx.strokeStyle='rgba(40,46,58,.75)';ctx.lineWidth=Math.max(1,Math.min(1.8,r/26));ctx.stroke();
-  ctx.beginPath();
-  ctx.ellipse(x-.6,y-.5,r*1.01,r,0,0,TAU);
-  ctx.strokeStyle='rgba(40,46,58,.4)';ctx.lineWidth=1;ctx.stroke();
-  ctx.beginPath();
-  ctx.ellipse(x+.2,y-.2,r*1.02,r*1.01,0,Math.PI*.6,Math.PI*1.5);
-  ctx.strokeStyle='rgba(40,46,58,.26)';ctx.lineWidth=.9;ctx.stroke();
+  // contour: one confident line plus a faint double-take, like a pencil study
+  var oa=r<26?.62:r<45?.54:.46;
+  ctx.beginPath();ctx.arc(x,y,r,0,TAU);
+  ctx.strokeStyle='rgba(58,68,88,'+oa+')';ctx.lineWidth=Math.max(1,Math.min(1.6,r/26));ctx.stroke();
+  ctx.beginPath();ctx.ellipse(x+.6,y+.5,r*1.012,r*1.004,0,Math.PI*.25,Math.PI*1.55);
+  ctx.strokeStyle='rgba(64,74,92,.22)';ctx.lineWidth=1;ctx.stroke();
 }
 
-function drawPlanetRing(p){
-  var x=p.x,y=p.y,r=p.rad*1.75,k,a;
-  ctx.globalCompositeOperation='multiply';
+function drawRingBack(p){
+  var x=p.x,y=p.y,base=p.rad*1.8,k,a;
+  ctx.save();
+  ctx.globalCompositeOperation='source-over';
+  var halo=ctx.createRadialGradient(x,y,p.rad*.9,x,y,base*1.1);
+  halo.addColorStop(0,'rgba(250,246,235,.7)');
+  halo.addColorStop(.56,'rgba(250,246,235,.4)');
+  halo.addColorStop(1,'rgba(250,246,235,0)');
+  ctx.fillStyle=halo;
+  ctx.beginPath();ctx.ellipse(x,y,base*1.1,base*.34,p.rot,0,TAU);ctx.fill();
   for(k=0;k<3;k++){
-    a=r*(1+k*.055);
+    a=base*(1+k*.055);
     ctx.beginPath();
     ctx.ellipse(x,y,a,a*.3,p.rot,0,TAU);
-    ctx.strokeStyle='rgba(70,78,92,'+(k===0?.4:.18)+')';
-    ctx.lineWidth=k===0?1.4:1;
+    ctx.strokeStyle='rgba('+p.ringInk.join(',')+','+(.46-k*.1)+')';
+    ctx.lineWidth=Math.max(1,2.2-k*.5);
     ctx.stroke();
   }
+  ctx.restore();
+}
+
+function drawRingFront(p){
+  var x=p.x,y=p.y,base=p.rad*1.8,k,a;
+  ctx.save();
   ctx.globalCompositeOperation='source-over';
+  for(k=0;k<3;k++){
+    a=base*(1+k*.055);
+    ctx.beginPath();
+    ctx.ellipse(x,y,a,a*.3,p.rot,0,Math.PI);
+    ctx.strokeStyle='rgba('+p.ringInk.join(',')+','+(.6-k*.13)+')';
+    ctx.lineWidth=Math.max(1,2.2-k*.5);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 function drawPlanets(){
@@ -700,8 +742,9 @@ function drawPlanets(){
     x=p.nx*W+dx+ox*.13;
     y=p.ny*H+dy+oy*.13;
     p.x=x;p.y=y;
-    if(p.ring)drawPlanetRing(p);
+    if(p.ring)drawRingBack(p);
     drawPlanet(p);
+    if(p.ring)drawRingFront(p);
     if(p.moon){
       var ma=time*.34+p.phase;
       var mx=x+Math.cos(ma)*p.rad*2.4,my=y+Math.sin(ma)*p.rad*1.1;
@@ -813,7 +856,16 @@ function draw(){
   }
   drawDebris();
   drawSpecks();
-  drawPlanets();
+  if(octx){
+    var keep=ctx;
+    ctx=octx;
+    ctx.clearRect(0,0,W,H);
+    ctx.setTransform(DPR,0,0,DPR,0,0);
+    drawPlanets();
+    ctx=keep;
+  }else{
+    drawPlanets();
+  }
   drawGrain();
 }
 
