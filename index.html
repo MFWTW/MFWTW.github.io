@@ -129,8 +129,9 @@ var strokes=[],core=[],specks=[],planets=[],rings=[],accents=[],sweeps=[],strays
 var spin=0,time=0,last=0,raf=0,running=false;
 var mouse={x:0,y:0,tx:0,ty:0};
 var resizeQueued=false;
-var layerA=null,layerB=null,lctxB=null,lMarg=0,lAngle=0,lDirty=true,layerStep=.11;
-var lBuild=null,lBuildIdx=0,lTarget=0,lBudget=4,bakeSpin=0,bakeTime=0;
+var layerA=null,layerB=null,lctxB=null,lMarg=0,lAngle=0,lDirty=true,layerStep=.008;
+var lBuild=null,lBuildIdx=0,lBudget=4,bakeSpin=0;
+var layerPrev=null,layerMix=null,mixCtx=null,lReady=false,lFadeStart=0,lFadeDuration=.5,lFading=false;
 var sLayer=null,sCtx=null,sBuild=null,sIdx=0;
 
 function rand(a,b){return a+Math.random()*(b-a);}
@@ -326,7 +327,8 @@ function layout(){
 
   grain=makeGrain();
 
-  // Offscreen layer for the heavy, slowly rotating pencil work
+  // Cache projected snapshots. Never rotate the already-projected bitmap:
+  // screen rotation would tilt the funnel and disagree with the next bake.
   lMarg=Math.round(Math.max(W,H)*.13);
   var lw=Math.ceil((W+lMarg*2)*DPR),lh=Math.ceil((H+lMarg*2)*DPR);
   if(!layerA||layerA.width!==lw||layerA.height!==lh){
@@ -334,10 +336,15 @@ function layout(){
     layerA.width=lw;layerA.height=lh;
     layerB=document.createElement('canvas');
     layerB.width=lw;layerB.height=lh;
+    layerPrev=document.createElement('canvas');
+    layerPrev.width=lw;layerPrev.height=lh;
+    layerMix=document.createElement('canvas');
+    layerMix.width=lw;layerMix.height=lh;
   }
   lctxB=layerB.getContext('2d');
   lctxB.setTransform(DPR,0,0,DPR,lMarg*DPR,lMarg*DPR);
-  lBuild=null;lBuildIdx=0;lDirty=true;sLayer=null;sBuild=null;
+  mixCtx=layerMix.getContext('2d');
+  lBuild=null;lBuildIdx=0;lDirty=true;lReady=false;lFading=false;sLayer=null;sBuild=null;
 
   rings=[];
   for(i=0;i<Math.round(clamp(W*H/9000,50,150));i++){
@@ -916,14 +923,17 @@ function startBuild(){
   lctxB.fillRect(-lMarg,-lMarg,W+lMarg*2,H+lMarg*2);
   lBuild=layerSteps();
   lBuildIdx=0;
-  lTarget=spin;
   bakeSpin=spin;
-  bakeTime=time;
 }
 
 function finishBuild(){
   if(!layerB){lBuild=null;lBuildIdx=0;return;}
-  var t=layerA;layerA=layerB;layerB=t;
+  // Keep the outgoing snapshot until its fade finishes. The third buffer
+  // will be reused for the next bake; never mutate an image being displayed.
+  var spare=layerPrev;layerPrev=layerA;layerA=layerB;layerB=spare;
+  lFading=lReady&&running;
+  lFadeStart=time;
+  lReady=true;
   var c2=layerB.getContext('2d');
   if(c2)lctxB=c2;
   if(lctxB)lctxB.setTransform(DPR,0,0,DPR,lMarg*DPR,lMarg*DPR);
@@ -949,9 +959,27 @@ function buildChunk(budget){
   if(lBuild&&lBuildIdx>=lBuild.length)finishBuild();
 }
 
+function projectedLayer(){
+  if(!lFading)return layerA;
+  var a=clamp((time-lFadeStart)/lFadeDuration,0,1);
+  if(a>=1){lFading=false;return layerA;}
+  // Interpolate opaque white-backed snapshots BEFORE multiply compositing.
+  // Two multiply draws at partial alpha would darken the overlap instead.
+  mixCtx.setTransform(1,0,0,1,0,0);
+  mixCtx.globalCompositeOperation='source-over';
+  mixCtx.globalAlpha=1;
+  mixCtx.drawImage(layerPrev,0,0);
+  mixCtx.globalAlpha=a;
+  mixCtx.drawImage(layerA,0,0);
+  mixCtx.globalAlpha=1;
+  return layerMix;
+}
+
 function draw(){
   ox=mouse.x*9;oy=mouse.y*7;
-  if(!lBuild&&(lDirty||!layerA||Math.abs(spin-lAngle)>layerStep))startBuild();
+  if(reduce&&reduce.matches)lFading=false;
+  if(lFading&&time-lFadeStart>=lFadeDuration)lFading=false;
+  if(!lBuild&&!lFading&&(lDirty||!lReady||Math.abs(spin-lAngle)>layerStep))startBuild();
   if(lBuild){ if(running)buildChunk(lBudget); else buildAll(); }
   if(!sLayer){startStatic();}
   if(sBuild){ if(running)buildStaticChunk(lBudget); else { while(sBuild)buildStaticChunk(9999); } }
@@ -965,16 +993,12 @@ function draw(){
     ctx.restore();
     ctx.globalCompositeOperation='source-over';
   }
-  if(layerA){
-    var eyeSy=-R*tilt*.2;
-    var eyeX=cx-eyeSy*sinR, eyeY=cy+eyeSy*cosR;
+  if(lReady){
+    var projected=projectedLayer();
     ctx.save();
     ctx.globalCompositeOperation='multiply';
     ctx.translate(ox,oy);
-    ctx.translate(eyeX,eyeY);
-    ctx.rotate(spin-lAngle);
-    ctx.translate(-eyeX,-eyeY);
-    ctx.drawImage(layerA,-lMarg,-lMarg,W+lMarg*2,H+lMarg*2);
+    ctx.drawImage(projected,-lMarg,-lMarg,W+lMarg*2,H+lMarg*2);
     ctx.restore();
     ctx.globalCompositeOperation='source-over';
   }
