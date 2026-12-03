@@ -79,22 +79,16 @@ footer{border-top:1px solid var(--line);padding:26px 0;color:#7b7a70;font:400 11
 .journal-section{margin-top:112px;scroll-margin-top:32px}
 .section-note{display:flex;align-items:center;gap:10px;margin:0 0 24px;color:var(--dim);font-size:12px;line-height:1.8}
 .section-note:before{content:"";flex:0 0 6px;height:6px;border-radius:50%;background:#8a9d8b}
-.writing-list{border-top:1px solid var(--line)}
-.writing-entry{border-bottom:1px solid var(--line)}
-.writing-entry summary{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:20px;align-items:center;padding:28px 4px;cursor:pointer;list-style:none}
-.writing-entry summary::-webkit-details-marker{display:none}
-.writing-entry summary:focus-visible,.life-entry summary:focus-visible{outline:2px solid var(--accent);outline-offset:5px}
-.writing-entry summary:hover h3{color:var(--accent)}
-.entry-number{font:400 24px/1.2 Georgia,serif;color:#8d9c99}
-.entry-topic{font-size:11px;letter-spacing:.1em;color:#6a7c7e}
-.writing-entry h3{margin:8px 0 0;font-size:18px;line-height:1.6;font-weight:550;transition:color .2s}
-.entry-state{display:flex;align-items:center;gap:22px;font-size:11px;color:#6a7c7e;white-space:nowrap}
+.journal-portal{display:flex;justify-content:space-between;align-items:center;gap:32px;padding:36px;border:1px solid var(--line);background:rgba(63,114,133,.04);text-decoration:none;transition:background .22s,border-color .22s}
+.journal-portal:hover{background:rgba(63,114,133,.08);border-color:rgba(63,114,133,.35)}
+.portal-copy{display:block;min-width:0}
+.portal-title{display:block;font-size:23px;font-weight:550;line-height:1.6;letter-spacing:.03em}
+.portal-detail{display:block;margin-top:12px;color:var(--dim);font-size:13px;line-height:1.9}
+.portal-action{display:flex;align-items:center;gap:24px;flex-shrink:0;color:var(--accent);font-size:13px;line-height:1.8}
+.portal-action span{font-size:24px}
 .entry-toggle{font-size:21px;font-weight:400;color:var(--accent)}
 .entry-toggle:before{content:"+"}
 [open]>summary .entry-toggle:before{content:"−"}
-.entry-body{padding:0 4px 28px 80px;max-width:760px;font-size:13px;line-height:1.9;color:var(--dim)}
-.entry-body p{margin:0 0 10px}
-.entry-body ul{padding-left:20px;margin:0}
 .resume-sheet{display:grid;grid-template-columns:minmax(210px,.8fr) minmax(0,2fr);border:1px solid var(--line);background:rgba(255,255,255,.32)}
 .resume-profile{padding:38px 30px;border-right:1px solid var(--line);background:rgba(63,114,133,.04)}
 .profile-mark{width:58px;height:58px;display:grid;place-items:center;border:1px solid rgba(63,114,133,.3);border-radius:50%;font:italic 24px Georgia,serif;color:var(--accent);margin-bottom:28px}
@@ -125,14 +119,9 @@ footer{border-top:1px solid var(--line);padding:26px 0;color:#7b7a70;font:400 11
 .awards-list li::marker{color:#8a9d8b}
 .interest-tags{display:flex;gap:8px;flex-wrap:wrap;list-style:none;padding:0;margin:0 0 12px}
 .interest-tags li{padding:5px 10px;border:1px solid var(--line);font-size:12px;color:#4c656c}
-.life-notebook{position:relative;padding:36px;border:1px solid rgba(145,112,71,.22);background:linear-gradient(120deg,rgba(238,221,195,.28),rgba(255,255,255,.26))}
-.notebook-caption{font:italic 18px/1.6 Georgia,serif;letter-spacing:.04em;color:#887352;margin:0 0 20px}
-.life-intro{font-size:14px;line-height:2;color:var(--dim);margin:0 0 26px;max-width:580px}
-.life-entry{border-top:1px solid rgba(145,112,71,.18)}
-.life-entry summary{display:flex;justify-content:space-between;align-items:center;gap:20px;list-style:none;cursor:pointer;padding:20px 0;font-size:15px;line-height:1.7}
-.life-entry summary::-webkit-details-marker{display:none}
-.life-entry .entry-toggle{color:#887352}
-.life-entry p{margin:0;padding:0 34px 22px 0;font-size:13px;line-height:1.95;color:var(--dim)}
+.journal-portal.life-portal{background:rgba(190,159,109,.07);border-color:rgba(145,112,71,.22)}
+.journal-portal.life-portal:hover{background:rgba(190,159,109,.13);border-color:rgba(145,112,71,.4)}
+.life-portal .portal-action{color:#887352}
 .footer-content{display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap}
 .footer-content a{font-size:12px;text-underline-offset:5px}
 @media(max-width:860px){
@@ -159,18 +148,12 @@ header{height:auto;min-height:112px;padding:18px 0;align-items:flex-start;flex-d
 nav{width:100%;justify-content:space-between;gap:10px;font-size:12px}
 .hero{min-height:calc(100svh - 112px)}
 .journal-section{margin-top:76px}
-.writing-entry summary{grid-template-columns:28px minmax(0,1fr) auto;gap:12px;padding:24px 0}
-.entry-number{font-size:20px}
-.writing-entry h3{font-size:16px}
-.entry-state{gap:10px}
-.entry-state .state-label{display:none}
-.entry-body{padding-left:40px}
+.journal-portal{padding:26px;align-items:flex-start;flex-direction:column;gap:24px}
+.portal-title{font-size:21px}
 .resume-sheet{grid-template-columns:1fr}
 .resume-profile{padding:26px;border-right:0;border-bottom:1px solid var(--line)}
 .profile-mark{margin-bottom:18px}
 .resume-content{padding:0 26px}
-.life-notebook{padding:26px}
-.life-entry summary{font-size:14px}
 }
 @media(max-width:430px){
 nav{gap:13px}
@@ -190,7 +173,7 @@ html.title-writing .pencil-stroke{animation:none!important;stroke-dashoffset:0}
   <canvas id="flow" aria-hidden="true"></canvas>
   <div class="scrim" aria-hidden="true"></div>
   <canvas id="stardust" aria-hidden="true"></canvas>
-  <header class="wrap"><a class="brand" href="#top"><i></i>MFWTW</a><nav aria-label="网站导航"><a href="#explore">探索领域</a><a href="#blog">个人博客</a><a href="#resume">简历</a><a href="#life">生活感悟</a><a href="https://github.com/MFWTW" target="_blank" rel="noopener noreferrer">GitHub ↗</a></nav></header>
+  <header class="wrap"><a class="brand" href="#top"><i></i>MFWTW</a><nav aria-label="网站导航"><a href="#explore">探索领域</a><a href="blog.html">个人博客</a><a href="#resume">简历</a><a href="life.html">生活感悟</a><a href="https://github.com/MFWTW" target="_blank" rel="noopener noreferrer">GitHub ↗</a></nav></header>
   <div class="hero wrap"><div class="hero-copy">
     <div class="eyebrow">Stay curious. Keep exploring.</div>
     <h1 id="curiosity-title"><span class="sr-only">保持好奇，持续探索</span><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4096 2048" class="pencil-title" role="presentation" aria-hidden="true" focusable="false" data-medium="rounded-pencil-handwriting" data-texture="dense-directional-pigment">
@@ -1256,24 +1239,11 @@ Legal Terms
 <article class="card"><div class="meta">05 / SIMULATION</div><h3>机器人仿真</h3><p>在虚拟世界中探索机器人的可能性。</p></article>
 <article class="card"><div class="meta">06 / ALGORITHMS</div><h3>算法开发</h3><p>用逻辑和创意解决有趣的问题。</p></article>
 </div></section>
-<!-- Personal blog: replace these clearly labelled topic outlines with your own articles. -->
+<!-- Dedicated blog page; keep this section ID for existing bookmarks. -->
 <section class="journal-section" id="blog" aria-labelledby="blog-heading">
-  <div class="section-heading"><div><div class="kicker">02 / Field notes</div><h2 id="blog-heading">个人博客</h2></div><p>给探索留下脚注。这里将收录技术笔记、学习复盘，以及从想法到实现的过程。</p></div>
-  <p class="section-note">还没有发布文章。以下是待写主题，展开可查看写作提纲。</p>
-  <div class="writing-list">
-    <details class="writing-entry">
-      <summary><span class="entry-number" aria-hidden="true">01</span><div><span class="entry-topic">COMPUTING / 技术手记 · 待写</span><h3>GPU 算子：从实现到优化</h3></div><span class="entry-state"><span class="state-label">查看提纲</span><span class="entry-toggle" aria-hidden="true"></span></span></summary>
-      <div class="entry-body"><p>写作提纲，尚非正式文章：</p><ul><li>要解决的问题与最小实现。</li><li>如何设计正确性检查与性能对比。</li><li>优化尝试、测量结果，以及仍待验证的问题。</li></ul></div>
-    </details>
-    <details class="writing-entry">
-      <summary><span class="entry-number" aria-hidden="true">02</span><div><span class="entry-topic">LEARNING / 学习复盘 · 待写</span><h3>把模型训练中的问题记下来</h3></div><span class="entry-state"><span class="state-label">查看提纲</span><span class="entry-toggle" aria-hidden="true"></span></span></summary>
-      <div class="entry-body"><p>写作提纲，尚非正式文章：</p><ul><li>实验目标、数据与训练设置。</li><li>遇到的现象、排查过程和对比实验。</li><li>这次学到了什么，下一步还想尝试什么。</li></ul></div>
-    </details>
-    <details class="writing-entry">
-      <summary><span class="entry-number" aria-hidden="true">03</span><div><span class="entry-topic">ROBOTICS / 项目记录 · 待写</span><h3>机器人仿真与 ROS 2 探索笔记</h3></div><span class="entry-state"><span class="state-label">查看提纲</span><span class="entry-toggle" aria-hidden="true"></span></span></summary>
-      <div class="entry-body"><p>写作提纲，尚非正式文章：</p><ul><li>希望在仿真中验证的任务。</li><li>环境搭建、节点通信与调试步骤。</li><li>可复现的方法，以及后续改进方向。</li></ul></div>
-    </details>
-  </div>
+  <div class="section-heading"><div><div class="kicker">02 / Field notes</div><h2 id="blog-heading">个人博客</h2></div><p>给探索留下脚注。技术笔记、学习复盘，以及从想法到实现的过程，都收在单独的一页里。</p></div>
+  <p class="section-note">还没有发布文章。待写主题与写作提纲已移至博客页面。</p>
+  <a class="journal-portal" href="blog.html"><span class="portal-copy"><span class="portal-title">翻开技术笔记</span><span class="portal-detail">GPU 算子 · 模型训练 · 机器人开发</span></span><span class="portal-action">进入个人博客 <span aria-hidden="true">→</span></span></a>
 </section>
 <!-- Public resume: professional content only; no identity/contact data or original PDF. -->
 <section class="journal-section" id="resume" aria-labelledby="resume-heading">
@@ -1292,16 +1262,11 @@ Legal Terms
     </div>
   </div>
 </section>
-<!-- Life notes: writing prompts only, never presented as the owner's published words. -->
+<!-- Dedicated life page; writing prompts remain explicitly unpublished. -->
 <section class="journal-section" id="life" aria-labelledby="life-heading">
   <div class="section-heading"><div><div class="kicker">04 / Beyond the code</div><h2 id="life-heading">生活感悟</h2></div><p>不只有代码和实验。也给日常、片刻的灵感，以及慢慢发生的成长，留一个位置。</p></div>
-  <div class="life-notebook">
-    <p class="notebook-caption" lang="en">Small moments, lasting notes.</p>
-    <p class="life-intro">这里还没有发布随笔。先留几页空白，等一个想记录的瞬间。下面是可展开的写作提示，不是已发布的个人感悟。</p>
-    <details class="life-entry"><summary><span>关于日常：一个值得记住的瞬间</span><span class="entry-toggle" aria-hidden="true"></span></summary><p>写作提示：最近有什么微小的事情让你停下脚步？可以从一个场景、一段对话，或者一种心情开始。不必急着得出结论。</p></details>
-    <details class="life-entry"><summary><span>关于成长：给慢一点的自己</span><span class="entry-toggle" aria-hidden="true"></span></summary><p>写作提示：有什么事情正在慢慢学会？记录一次困惑、一次尝试，以及现在的你想对当时的自己说的话。</p></details>
-    <details class="life-entry"><summary><span>关于好奇：下一件想尝试的小事</span><span class="entry-toggle" aria-hidden="true"></span></summary><p>写作提示：离开熟悉的日常，你还想探索什么？留下一件小事和一个可以开始的步骤，也给未来的自己留一点期待。</p></details>
-  </div>
+  <p class="section-note">还没有发布随笔。先在独立的手记页面里，给生活留几页空白。</p>
+  <a class="journal-portal life-portal" href="life.html"><span class="portal-copy"><span class="portal-title">翻开日常手记</span><span class="portal-detail">日常的片刻 · 慢慢地成长 · 未完的好奇</span></span><span class="portal-action">进入生活感悟 <span aria-hidden="true">→</span></span></a>
 </section>
 <section class="contact"><div><div class="kicker">05 / Open source</div><h2>一起探索更多</h2><p>欢迎在 GitHub 查看我的项目，交流与学习。</p></div><a class="button" href="https://github.com/MFWTW?tab=repositories" target="_blank" rel="noopener noreferrer">查看 GitHub 仓库 <span class="arrow">↗</span></a></section></div></main>
 <footer><div class="wrap footer-content"><span>MFWTW &nbsp;/&nbsp; STAY CURIOUS · KEEP EXPLORING</span><a href="#top">回到顶部 ↑</a></div></footer>
