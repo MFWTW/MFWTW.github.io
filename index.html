@@ -131,6 +131,7 @@ var mouse={x:0,y:0,tx:0,ty:0};
 var resizeQueued=false;
 var layerA=null,layerB=null,lctxB=null,lMarg=0,lAngle=0,lDirty=true,layerStep=.11;
 var lBuild=null,lBuildIdx=0,lTarget=0,lBudget=4,bakeSpin=0,bakeTime=0;
+var sLayer=null,sCtx=null,sBuild=null,sIdx=0;
 
 function rand(a,b){return a+Math.random()*(b-a);}
 function clamp(v,a,b){return v<a?a:v>b?b:v;}
@@ -336,7 +337,7 @@ function layout(){
   }
   lctxB=layerB.getContext('2d');
   lctxB.setTransform(DPR,0,0,DPR,lMarg*DPR,lMarg*DPR);
-  lBuild=null;lBuildIdx=0;lDirty=true;
+  lBuild=null;lBuildIdx=0;lDirty=true;sLayer=null;sBuild=null;
 
   rings=[];
   for(i=0;i<Math.round(clamp(W*H/9000,50,150));i++){
@@ -838,16 +839,6 @@ function layerSteps(){
     steps.push((function(a,b){return function(){drawStrokes(a,b);};})(
       Math.floor(strokes.length*i/k),Math.floor(strokes.length*(i+1)/k)));
   }
-  k=Math.max(2,Math.ceil(core.length/120));
-  for(i=0;i<k;i++){
-    steps.push((function(a,b){return function(){drawCore(a,b);};})(
-      Math.floor(core.length*i/k),Math.floor(core.length*(i+1)/k)));
-  }
-  k=Math.max(2,Math.ceil(throat.length/110));
-  for(i=0;i<k;i++){
-    steps.push((function(a,b){return function(){drawThroat(a,b);};})(
-      Math.floor(throat.length*i/k),Math.floor(throat.length*(i+1)/k)));
-  }
   steps.push(function(){drawStrays();});
   steps.push(function(){drawSweeps();});
   steps.push(function(){drawAccents();});
@@ -863,6 +854,55 @@ function runStep(){
   spin=ss;time=st;
   ctx=c;
   ox=sox;oy=soy;
+}
+
+function staticSteps(){
+  var k=Math.max(2,Math.ceil(core.length/120)),i,steps=[];
+  for(i=0;i<k;i++){
+    steps.push((function(a,b){return function(){drawCore(a,b);};})(
+      Math.floor(core.length*i/k),Math.floor(core.length*(i+1)/k)));
+  }
+  k=Math.max(2,Math.ceil(throat.length/110));
+  for(i=0;i<k;i++){
+    steps.push((function(a,b){return function(){drawThroat(a,b);};})(
+      Math.floor(throat.length*i/k),Math.floor(throat.length*(i+1)/k)));
+  }
+  return steps;
+}
+
+function startStatic(){
+  if(!sLayer)sLayer=document.createElement('canvas');
+  sLayer.width=layerA?layerA.width:Math.round((W+lMarg*2)*DPR);
+  sLayer.height=layerA?layerA.height:Math.round((H+lMarg*2)*DPR);
+  sCtx=sLayer.getContext('2d');
+  if(!sCtx){sBuild=null;return;}
+  sCtx.setTransform(DPR,0,0,DPR,lMarg*DPR,lMarg*DPR);
+  sCtx.globalCompositeOperation='source-over';
+  sCtx.globalAlpha=1;
+  sCtx.fillStyle='#ffffff';
+  sCtx.fillRect(-lMarg,-lMarg,W+lMarg*2,H+lMarg*2);
+  sBuild=staticSteps();
+  sIdx=0;
+}
+
+function runStaticStep(){
+  var c=ctx,sox=ox,soy=oy,ss=spin,st=time;
+  ox=0;oy=0;spin=0;time=0;
+  ctx=sCtx;
+  sBuild[sIdx++]();
+  spin=ss;time=st;
+  ctx=c;
+  ox=sox;oy=soy;
+}
+
+function buildStaticChunk(budget){
+  if(!sBuild)return;
+  var t0=Date.now();
+  while(sBuild&&sIdx<sBuild.length){
+    runStaticStep();
+    if(Date.now()-t0>budget)break;
+  }
+  if(sBuild&&sIdx>=sBuild.length)sBuild=null;
 }
 
 function startBuild(){
@@ -909,15 +949,27 @@ function draw(){
   ox=mouse.x*9;oy=mouse.y*7;
   if(!lBuild&&(lDirty||!layerA||Math.abs(spin-lAngle)>layerStep))startBuild();
   if(lBuild){ if(running)buildChunk(lBudget); else buildAll(); }
+  if(!sLayer){startStatic();}
+  if(sBuild){ if(running)buildStaticChunk(lBudget); else { while(sBuild)buildStaticChunk(9999); } }
   drawPaper();
   drawHaze();
-  if(layerA){
+  if(sLayer){
     ctx.save();
     ctx.globalCompositeOperation='multiply';
     ctx.translate(ox,oy);
-    ctx.translate(cx,cy);
+    ctx.drawImage(sLayer,-lMarg,-lMarg,W+lMarg*2,H+lMarg*2);
+    ctx.restore();
+    ctx.globalCompositeOperation='source-over';
+  }
+  if(layerA){
+    var eyeSy=-R*tilt*.2;
+    var eyeX=cx-eyeSy*sinR, eyeY=cy+eyeSy*cosR;
+    ctx.save();
+    ctx.globalCompositeOperation='multiply';
+    ctx.translate(ox,oy);
+    ctx.translate(eyeX,eyeY);
     ctx.rotate(spin-lAngle);
-    ctx.translate(-cx,-cy);
+    ctx.translate(-eyeX,-eyeY);
     ctx.drawImage(layerA,-lMarg,-lMarg,W+lMarg*2,H+lMarg*2);
     ctx.restore();
     ctx.globalCompositeOperation='source-over';
