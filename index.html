@@ -17,7 +17,7 @@ a:focus-visible{outline:2px solid var(--accent);outline-offset:5px}
 .stage{position:relative;min-height:100vh;min-height:100svh;overflow:hidden;isolation:isolate;background:var(--paper)}
 #cosmos{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:0}
 #flow{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:0;pointer-events:none;mix-blend-mode:multiply}
-#orbs{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:2;pointer-events:none}
+#stardust{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:2;pointer-events:none}
 .scrim{position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(90deg,rgba(251,249,242,.99) 0%,rgba(251,249,242,.96) 28%,rgba(251,249,242,.7) 44%,rgba(251,249,242,.18) 60%,rgba(251,249,242,0) 76%),linear-gradient(0deg,var(--paper) 0%,rgba(251,249,242,.55) 8%,rgba(251,249,242,0) 26%),linear-gradient(180deg,rgba(251,249,242,.85) 0%,rgba(251,249,242,0) 16%)}
 header{position:relative;z-index:2;height:92px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}
 .brand{text-decoration:none;font-size:13.5px;font-weight:750;letter-spacing:.24em;display:flex;align-items:center;color:var(--ink)}
@@ -91,7 +91,7 @@ html{scroll-behavior:auto}
   <canvas id="cosmos" aria-hidden="true"></canvas>
   <canvas id="flow" aria-hidden="true"></canvas>
   <div class="scrim" aria-hidden="true"></div>
-  <canvas id="orbs" aria-hidden="true"></canvas>
+  <canvas id="stardust" aria-hidden="true"></canvas>
   <header class="wrap"><a class="brand" href="#top"><i></i>MFWTW</a><nav aria-label="网站导航"><a href="#about">关于</a><a href="#explore">探索领域</a><a href="https://github.com/MFWTW" target="_blank" rel="noopener noreferrer">GitHub ↗</a></nav></header>
   <div class="hero wrap"><div class="hero-copy">
     <div class="eyebrow">The abyss of stars</div>
@@ -99,7 +99,7 @@ html{scroll-behavior:auto}
     <p class="intro">你好，我是 MFWTW。探索智能科学、计算与机器人——像凝视海渊一样，凝视未知。</p>
     <div class="buttons"><a class="button primary" href="https://github.com/MFWTW" target="_blank" rel="noopener noreferrer">进入 GitHub <span class="arrow">↗</span></a><a class="button" href="#explore">继续下潜 <span class="arrow">↓</span></a></div>
   </div></div>
-  <div class="credit"><b>DRAWN IN CODE</b>彩铅漩涡、星空与行星全部由 Canvas 手绘<br>无图片、无外部资源</div>
+  <div class="credit"><b>DRAWN IN CODE</b>彩铅漩涡与细小星点全部由 Canvas 手绘<br>无图片、无外部资源</div>
   <div class="scroll-cue" aria-hidden="true">SCROLL TO DESCEND</div>
 </section>
 <main id="about"><div class="content wrap"><section id="explore"><div class="section-heading"><div><div class="kicker">01 / The journey</div><h2>探索的方向</h2></div><p>从底层计算到智能感知，从代码到真实世界。保持好奇，持续下潜。</p></div><div class="grid">
@@ -118,9 +118,9 @@ var cv=document.getElementById('cosmos');
 if(!cv||typeof cv.getContext!=='function')return;
 var ctx=cv.getContext('2d');
 if(!ctx)return;
-var orb=document.getElementById('orbs');
-var octx=orb&&typeof orb.getContext==='function'?orb.getContext('2d'):null;
-if(octx===ctx)octx=null;
+var starCanvas=document.getElementById('stardust');
+var starContext=starCanvas&&typeof starCanvas.getContext==='function'?starCanvas.getContext('2d'):null;
+if(starContext===ctx)starContext=null;
 
 var TAU=Math.PI*2,ARMS=4,TWIST=2.85;
 var reduce=window.matchMedia?window.matchMedia('(prefers-reduced-motion: reduce)'):null;
@@ -128,7 +128,7 @@ var W=0,H=0,DPR=1,cx=0,cy=0,R=0,tilt=.3,uIn=.095,ox=0,oy=0;
 var ROT=-.17,cosR=Math.cos(ROT),sinR=Math.sin(ROT),NEAR=1.3,FAR=.7;
 var paperGrad,vigGrad,hazes=[],grain=null;
 var paperCache=null,paperContext=null,paperX=NaN,paperY=NaN;
-var strokes=[],core=[],specks=[],planets=[],rings=[],accents=[],sweeps=[],strays=[],debris=[],throat=[],crumbs=[];
+var strokes=[],core=[],specks=[],stars=[],rings=[],accents=[],sweeps=[],strays=[],debris=[],throat=[],crumbs=[];
 var spin=0,time=0,last=0,raf=0,running=false;
 var mouse={x:0,y:0,tx:0,ty:0};
 var resizeQueued=false;
@@ -553,7 +553,7 @@ function layout(){
   H=Math.max(1,Math.round((rect&&rect.height)||window.innerHeight||1));
   DPR=Math.min(1.5,window.devicePixelRatio||1);
   cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);
-  if(orb){orb.width=cv.width;orb.height=cv.height;}
+  if(starCanvas){starCanvas.width=cv.width;starCanvas.height=cv.height;}
   ctx.setTransform(DPR,0,0,DPR,0,0);
   var narrow=W<860;
   cx=W*(narrow?.5:.63);
@@ -647,22 +647,24 @@ function layout(){
       ph:rand(0,TAU),sp:rand(.5,2.2),dash:Math.random()<.22});
   }
 
-  // Planets: soft pencil discs with a sketchy outline
-  var pn=narrow?.8:1;
-  planets=[
-    {nx:.862,ny:.242,rad:Math.max(16,H*.058*pn),rot:-.34,ring:true,moon:true,
-     lit:'#fbfdff',mid:'#cfe0f4',deep:'#8fb0d6',shade:'#6a8cb8',
-     deep2:[94,124,168],shade2:[74,102,146],dark:[70,92,128],ringInk:[120,140,170],
-     phase:.6,drift:narrow?5:9,par:16},
-    {nx:.498,ny:.112,rad:Math.max(10,H*.031*pn),rot:0,ring:false,moon:false,
-     lit:'#fdfff6',mid:'#e4ecc4',deep:'#c0cd94',shade:'#a3b077',
-     deep2:[150,164,112],shade2:[126,140,92],dark:[104,116,74],ringInk:[150,160,120],
-     phase:2.1,drift:narrow?8:16,par:24},
-    {nx:.168,ny:.196,rad:Math.max(10,H*.026*pn),rot:0,ring:false,moon:false,
-     lit:'#fff8f0',mid:'#f3d9c2',deep:'#dab08c',shade:'#c0916c',
-     deep2:[190,146,112],shade2:[168,124,92],dark:[140,102,74],ringInk:[190,158,128],
-     phase:4.2,drift:narrow?10:20,par:30}
-  ];
+  // A quiet sprinkling above the paper wash; never over the reading area.
+  // Independent hash preserves the vortex's random sequence and composition.
+  stars=[];
+  var starCount=Math.round(clamp(W*H/28000,18,40));
+  var starInks=[[110,144,179],[161,131,177],[195,141,135],[187,161,112],[127,158,146]];
+  for(i=0;i<starCount*10&&stars.length<starCount;i++){
+    var sx=.12+.84*starNoise(i*7+1),sy=.13+.73*starNoise(i*7+2);
+    if(narrow?(sy>.43&&sx<.92):(sx<.45&&sy>.28))continue;
+    var separated=true;
+    for(var si=0;si<stars.length;si++){
+      var sdx=(sx-stars[si].nx)*W,sdy=(sy-stars[si].ny)*H;
+      if(sdx*sdx+sdy*sdy<576){separated=false;break;}
+    }
+    if(!separated)continue;
+    stars.push({nx:sx,ny:sy,r:.65+.65*starNoise(i*7+3),
+      a:.48+.24*starNoise(i*7+4),ink:starInks[stars.length%starInks.length],
+      phase:starNoise(i*7+5)*TAU,spark:stars.length%9===3});
+  }
 
   // A few darker pencil accents: short hatches the hand pressed harder
   accents=[];
@@ -1053,247 +1055,31 @@ function drawSpecks(){
   }
 }
 
-function orbPath(p,wob){
-  var x=p.x,y=p.y,r=p.rad,i,a,rr,px,py;
-  wob=wob||1;
-  ctx.beginPath();
-  for(i=0;i<=72;i++){
-    a=i/72*TAU;
-    rr=r*(1+wob*(.006*Math.sin(a*3+p.phase)+.004*Math.sin(a*5+p.phase*1.7)+.0025*Math.sin(a*8)));
-    px=x+Math.cos(a)*rr;py=y+Math.sin(a)*rr;
-    if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
-  }
-  ctx.closePath();
-}
+function starNoise(i){var n=Math.sin(i*127.1+311.7)*43758.5453123;return n-Math.floor(n);}
 
-function rnd1(i){var x=Math.sin(i*127.1+311.7)*43758.5453123;return x-Math.floor(x);}
-
-// Record the existing vector recipe once at the planet's local origin. Keeping
-// the recipe below as the fallback also keeps every stroke and paint in order.
-function planetVectorCache(p,part){
-  if(typeof Path2D!=='function')return false;
-  var cache=p.vectorCache||(p.vectorCache={}),ops=cache[part],i,op;
-  if(!ops){
-    var real=ctx,path,record={},local=Object.create(p);
-    ops=[];local.x=0;local.y=0;
-    record.beginPath=function(){path=new Path2D();};
-    ['moveTo','lineTo','closePath','arc','ellipse'].forEach(function(name){
-      record[name]=function(){path[name].apply(path,arguments);};
-    });
-    ['fill','stroke','clip'].forEach(function(name){
-      record[name]=function(){ops.push([name,[path]]);};
-    });
-    ['save','restore','translate','drawImage'].forEach(function(name){
-      record[name]=function(){ops.push([name,Array.prototype.slice.call(arguments)]);};
-    });
-    ['globalCompositeOperation','globalAlpha','fillStyle','strokeStyle','lineWidth'].forEach(function(name){
-      Object.defineProperty(record,name,{set:function(value){ops.push([name,value]);}});
-    });
-    // Gradients, like Path2D, use local coordinates at paint time; do not bake
-    // the planet's current translation into their coordinates or a bitmap.
-    record.createRadialGradient=function(){return real.createRadialGradient.apply(real,arguments);};
-    try{
-      ctx=record;
-      if(part==='body')drawPlanet(local,true);
-      else if(part==='back')drawRingBack(local,true);
-      else drawRingFront(local,true);
-    }finally{ctx=real;}
-    cache[part]=ops;
-  }
+function drawStardust(){
   ctx.save();
-  ctx.translate(p.x,p.y);
-  for(i=0;i<ops.length;i++){
-    op=ops[i];
-    if(Array.isArray(op[1]))ctx[op[0]].apply(ctx,op[1]);
-    else ctx[op[0]]=op[1];
-  }
-  // drawPlanet intentionally leaves its body paint, last outline pen and
-  // source-over mode behind. The transform guard must not hide those changes.
-  if(part==='body'){
-    var fill=ctx.fillStyle,stroke=ctx.strokeStyle,width=ctx.lineWidth,mode=ctx.globalCompositeOperation;
-    ctx.restore();
-    ctx.fillStyle=fill;ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.globalCompositeOperation=mode;
-  }else ctx.restore();
-  return true;
-}
-
-function drawPlanet(p,recording){
-  if(!recording&&planetVectorCache(p,'body'))return;
-  var x=p.x,y=p.y,r=p.rad,i,k,a,rr;
-  var sd=(p.nx*7919+p.ny*104729)|0;
-
-  var clear=ctx.createRadialGradient(x,y,r*.92,x,y,r*1.3);
-  clear.addColorStop(0,'rgba(250,246,235,.92)');
-  clear.addColorStop(.55,'rgba(250,246,235,.68)');
-  clear.addColorStop(.85,'rgba(250,246,235,.2)');
-  clear.addColorStop(1,'rgba(250,246,235,0)');
   ctx.globalCompositeOperation='source-over';
-  ctx.fillStyle=clear;
-  ctx.beginPath();ctx.arc(x,y,r*1.3,0,TAU);ctx.fill();
-
-  var body=ctx.createRadialGradient(x-r*.3,y-r*.34,r*.05,x+r*.1,y+r*.16,r*1.25);
-  body.addColorStop(0,p.lit);
-  body.addColorStop(.35,p.mid);
-  body.addColorStop(.78,p.deep);
-  body.addColorStop(1,p.shade);
-  ctx.fillStyle=body;
-  orbPath(p,1);
-  ctx.fill();
-
-  ctx.save();
-  orbPath(p,1);
-  ctx.clip();
-
-  var rows=Math.max(3,Math.round(r/15));
-  for(k=0;k<=rows;k++){
-    var lat=-.78+1.56*k/rows;
-    var yy=y+r*lat*.9,rw=r*Math.sqrt(Math.max(.02,1-lat*lat));
-    for(var pass=0;pass<3;pass++){
+  ctx.globalAlpha=1;
+  ctx.lineCap='round';
+  for(var i=0;i<stars.length;i++){
+    var p=stars[i];
+    var x=p.nx*W+Math.sin(time*.12+p.phase)*.4+ox*.18;
+    var y=p.ny*H+Math.cos(time*.1+p.phase)*.3+oy*.18;
+    var alpha=p.a*(.88+.12*Math.sin(time*.42+p.phase));
+    ctx.fillStyle=ink(p.ink,alpha);
+    ctx.beginPath();ctx.arc(x,y,p.r,0,TAU);ctx.fill();
+    // Just a few tiny, imperfect pencil glints; no halos or glossy discs.
+    if(p.spark){
+      var arm=p.r*2.2;
+      ctx.strokeStyle=ink(p.ink,alpha*.56);ctx.lineWidth=.6;
       ctx.beginPath();
-      var q1=rnd1(sd+k*13+pass*5+1),q2=rnd1(sd+k*13+pass*5+2),q3=rnd1(sd+k*13+pass*5+3);
-      ctx.ellipse(x+(pass-1)*r*.018,yy+(pass-1)*r*.012+(q1-.5)*r*.03,
-                  rw*(1+(q2-.5)*.03),Math.max(.7,rw*.18),0,
-                  Math.PI*.1+(q3-.5)*.1,Math.PI*.9+(q3-.5)*.1);
-      ctx.strokeStyle='rgba('+p.dark.join(',')+','+((.035+.06*rnd1(sd+k*13+pass*5+4))*(1-Math.abs(lat)*.5))+')';
-      ctx.lineWidth=Math.max(.6,r/(28+pass*10));
+      ctx.moveTo(x-arm,y+.15);ctx.lineTo(x+arm*.84,y-.15);
+      ctx.moveTo(x+.1,y-arm);ctx.lineTo(x-.1,y+arm*.9);
       ctx.stroke();
     }
   }
-
-  // short strokes raking across the dark limb, the way a hand turns the form
-  for(k=0;k<10;k++){
-    var aa=Math.PI*(-.05+.55*k/9)+.2;
-    var x0=x+Math.cos(aa)*r*.72,y0=y+Math.sin(aa)*r*.72;
-    var x1=x+Math.cos(aa)*r*.99,y1=y+Math.sin(aa)*r*.99;
-    ctx.beginPath();
-    ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);
-    ctx.strokeStyle='rgba('+p.dark.join(',')+','+(.05+.06*rnd1(sd+k*3+11))+')';
-    ctx.lineWidth=Math.max(.6,r/40);
-    ctx.stroke();
-  }
-
-  var shade=ctx.createRadialGradient(x-r*.42,y-r*.46,r*.3,x,y,r*1.02);
-  shade.addColorStop(0,'rgba(255,255,255,0)');
-  shade.addColorStop(.55,'rgba(255,255,255,0)');
-  shade.addColorStop(.85,'rgba('+p.deep2.join(',')+',.26)');
-  shade.addColorStop(1,'rgba('+p.shade2.join(',')+',.62)');
-  ctx.fillStyle=shade;
-  ctx.beginPath();ctx.arc(x,y,r*1.02,0,TAU);ctx.fill();
-
-  if(grain){
-    ctx.save();
-    ctx.globalCompositeOperation='multiply';
-    ctx.globalAlpha=.85;
-    ctx.drawImage(grain,x-r*1.2,y-r*1.2,r*2.4,r*2.4);
-    ctx.restore();
-  }
-
-  var hi=ctx.createRadialGradient(x-r*.44,y-r*.48,0,x-r*.44,y-r*.48,r*.44);
-  hi.addColorStop(0,'rgba(255,255,255,.5)');
-  hi.addColorStop(.5,'rgba(255,255,255,.14)');
-  hi.addColorStop(1,'rgba(255,255,255,0)');
-  ctx.fillStyle=hi;
-  ctx.beginPath();ctx.arc(x-r*.44,y-r*.48,r*.44,0,TAU);ctx.fill();
   ctx.restore();
-
-  var oa=r<26?.62:r<45?.52:.44;
-  var segs=[[-2.5,-1.1,.9],[-1.0,.2,1],[-.1,1.1,1.15],[1.0,2.2,1],[2.1,3.4,.8],[3.3,4.6,.65],[4.5,6.0,.75]];
-  for(k=0;k<segs.length;k++){
-    var a0=segs[k][0]+p.phase,a1=segs[k][1]+p.phase,wgt=segs[k][2];
-    ctx.beginPath();
-    for(var i2=0;i2<=18;i2++){
-      var at=a0+(a1-a0)*(i2/18);
-      var rt=r*(1+(.006*Math.sin(at*3+p.phase)+.004*Math.sin(at*5+p.phase*1.7)));
-      var ptx=x+Math.cos(at)*rt,pty=y+Math.sin(at)*rt;
-      if(i2===0)ctx.moveTo(ptx,pty);else ctx.lineTo(ptx,pty);
-    }
-    ctx.strokeStyle='rgba(58,68,86,'+(oa*wgt).toFixed(3)+')';
-    ctx.lineWidth=Math.max(.85,Math.min(1.7,r/26))*wgt;
-    ctx.stroke();
-  }
-  ctx.save();
-  ctx.globalAlpha=.32;
-  ctx.translate(1.2,.9);
-  ctx.strokeStyle='rgba(58,68,86,'+oa+')';
-  ctx.lineWidth=Math.max(.7,r/38);
-  orbPath(p,1.6);
-  ctx.stroke();
-  ctx.restore();
-}
-
-function drawRingBack(p,recording){
-  if(!recording&&planetVectorCache(p,'back'))return;
-  var x=p.x,y=p.y,base=p.rad*1.8,k,a,i;
-  ctx.save();
-  ctx.globalCompositeOperation='source-over';
-  var halo=ctx.createRadialGradient(x,y,p.rad*.9,x,y,base*1.1);
-  halo.addColorStop(0,'rgba(250,246,235,.62)');
-  halo.addColorStop(.56,'rgba(250,246,235,.4)');
-  halo.addColorStop(1,'rgba(250,246,235,0)');
-  ctx.fillStyle=halo;
-  ctx.beginPath();ctx.ellipse(x,y,base*1.1,base*.34,p.rot,0,TAU);ctx.fill();
-  for(k=0;k<3;k++){
-    a=base*(1+k*.055);
-    ctx.beginPath();
-    for(i=0;i<=40;i++){
-      var th2=i/40*TAU;
-      var rx=a*(1+.012*Math.sin(th2*4+k)),ry=a*.3*(1+.02*Math.sin(th2*3));
-      var px=x+Math.cos(th2)*rx*Math.cos(p.rot)-Math.sin(th2)*ry*Math.sin(p.rot);
-      var py=y+Math.cos(th2)*rx*Math.sin(p.rot)+Math.sin(th2)*ry*Math.cos(p.rot);
-      if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
-    }
-    ctx.strokeStyle='rgba('+p.ringInk.join(',')+','+(.4-k*.09)+')';
-    ctx.lineWidth=Math.max(1,2-k*.45);
-    ctx.stroke();
-  }
-  ctx.restore();
-}
-
-function drawRingFront(p,recording){
-  if(!recording&&planetVectorCache(p,'front'))return;
-  var x=p.x,y=p.y,base=p.rad*1.8,k,a,i;
-  ctx.save();
-  ctx.globalCompositeOperation='source-over';
-  for(k=0;k<3;k++){
-    a=base*(1+k*.055);
-    ctx.beginPath();
-    for(i=0;i<=40;i++){
-      var th3=Math.PI*(i/40);
-      var rx=a*(1+.012*Math.sin(th3*4+k)),ry=a*.3*(1+.02*Math.sin(th3*3));
-      var px=x+Math.cos(th3)*rx*Math.cos(p.rot)-Math.sin(th3)*ry*Math.sin(p.rot);
-      var py=y+Math.cos(th3)*rx*Math.sin(p.rot)+Math.sin(th3)*ry*Math.cos(p.rot);
-      if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
-    }
-    ctx.strokeStyle='rgba('+p.ringInk.join(',')+','+(.52-k*.12)+')';
-    ctx.lineWidth=Math.max(1,2-k*.45);
-    ctx.stroke();
-  }
-  ctx.restore();
-}
-
-function drawPlanets(){
-  var i,p,x,y,dx,dy;
-  for(i=0;i<planets.length;i++){
-    p=planets[i];
-    dx=Math.sin(time/p.drift+p.phase)*4+mouse.x*p.par*.06;
-    dy=Math.cos(time/p.drift*1.3+p.phase)*3+mouse.y*p.par*.06;
-    x=p.nx*W+dx+ox*.13;
-    y=p.ny*H+dy+oy*.13;
-    p.x=x;p.y=y;
-    if(p.ring)drawRingBack(p);
-    drawPlanet(p);
-    if(p.ring)drawRingFront(p);
-    if(p.moon){
-      var ma=time*.34+p.phase;
-      var mx=x+Math.cos(ma)*p.rad*2.4,my=y+Math.sin(ma)*p.rad*1.1;
-      ctx.globalCompositeOperation='multiply';
-      ctx.fillStyle='rgba(160,166,176,.42)';
-      ctx.beginPath();ctx.arc(mx,my,Math.max(1.6,p.rad*.14),0,TAU);ctx.fill();
-      ctx.globalCompositeOperation='source-over';
-      ctx.strokeStyle='rgba(48,54,66,.45)';ctx.lineWidth=.9;
-      ctx.beginPath();ctx.arc(mx,my,Math.max(1.6,p.rad*.14),0,TAU);ctx.stroke();
-    }
-  }
 }
 
 function drawGrain(){
@@ -1501,15 +1287,15 @@ function draw(){
   }
   drawDebris();
   drawSpecks();
-  if(octx){
+  if(starContext){
     var keep=ctx;
-    ctx=octx;
+    ctx=starContext;
     ctx.clearRect(0,0,W,H);
     ctx.setTransform(DPR,0,0,DPR,0,0);
-    drawPlanets();
+    drawStardust();
     ctx=keep;
   }else{
-    drawPlanets();
+    drawStardust();
   }
   drawGrain();
 }
