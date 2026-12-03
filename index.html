@@ -127,12 +127,13 @@ var reduce=window.matchMedia?window.matchMedia('(prefers-reduced-motion: reduce)
 var W=0,H=0,DPR=1,cx=0,cy=0,R=0,tilt=.3,uIn=.095,ox=0,oy=0;
 var ROT=-.17,cosR=Math.cos(ROT),sinR=Math.sin(ROT),NEAR=1.3,FAR=.7;
 var paperGrad,vigGrad,hazes=[],grain=null;
+var paperCache=null,paperContext=null,paperX=NaN,paperY=NaN;
 var strokes=[],core=[],specks=[],planets=[],rings=[],accents=[],sweeps=[],strays=[],debris=[],throat=[],crumbs=[];
 var spin=0,time=0,last=0,raf=0,running=false;
 var mouse={x:0,y:0,tx:0,ty:0};
 var resizeQueued=false;
 var layerA=null,layerB=null,lctxB=null,lMarg=0,lAngle=0,lPrevAngle=0,lDirty=true,layerStep=.05;
-var lBuild=null,lBuildIdx=0,lBudget=3,bakeSpin=0;
+var lBuild=null,lBuildIdx=0,lBudget=3,bakeSpin=0,lUploading=false;
 var layerPrev=null,layerMix=null,mixCtx=null,lReady=false,lFadeStart=0,lFadeDuration=.2,lFading=false;
 var flowCanvas=document.getElementById('flow');
 var flowRenderer=createFlowRenderer(flowCanvas);
@@ -145,6 +146,7 @@ function createFlowRenderer(canvas) {
   var gl, program, vertexShader, fragmentShader, vertexBuffer, indexBuffer;
   var slots = [], renderer = null, failed = false, sized = false, ready = false;
   var geometry, uniforms = {}, currentSlot = 0, previousSlot = 1;
+  var pending = null, strip = null, stripContext = null;
   var angular = 256, radial = 96, indexCount = angular * radial * 6;
 
   function fail(message) {
@@ -168,6 +170,7 @@ function createFlowRenderer(canvas) {
   function destroy() {
     failed = true;
     ready = false;
+    pending = null;strip = null;stripContext = null;
     if (canvas && canvas.removeEventListener) {
       canvas.removeEventListener('webglcontextlost', lost, false);
     }
@@ -231,6 +234,7 @@ function createFlowRenderer(canvas) {
       gl.uniform2f(uniforms.uRotation, Math.cos(geometry.ROT), Math.sin(geometry.ROT));
       gl.uniform1f(uniforms.uMargin, geometry.margin);
       // Sources can have been resized/repainted in place. Require setLayers again.
+      pending = null;
       slots.forEach(function(slot) { slot.source = null; });
       ready = false;
       sized = check('resize');
@@ -265,6 +269,7 @@ function createFlowRenderer(canvas) {
             return source && source.width > 0 && source.height > 0 &&
               source.width <= maxTexture && source.height <= maxTexture;
           })) return fail('Invalid snapshot or snapshot exceeds MAX_TEXTURE_SIZE');
+      pending = null;
       ready = false;
       // Retain the outgoing GPU image; recycle only the other texture for the new bake.
       previousSlot = matches(slots[0], previousCanvas, previousAngle) ? 0 :
@@ -294,6 +299,79 @@ function createFlowRenderer(canvas) {
       ready = check('setLayers');
       return ready;
     } catch (error) { return fail('setLayers: ' + error.message); }
+  }
+
+  function bindLayers() {
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, slots[currentSlot].texture);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, slots[previousSlot].texture);
+  }
+
+  // Stage into the spare texture, leaving both displayed samples intact.
+  // The caller starts this only after the preceding fade has completed.
+  function stageLayer(source, angle) {
+    try {
+      if (!healthy() || !ready || pending) return fail('Cannot stage layer');
+      var max = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+      if (!source || !validNumber(angle) || source.width < 1 || source.height < 1 ||
+          source.width > max || source.height > max) return fail('Invalid staged layer');
+      var index = 1 - currentSlot, slot = slots[index];
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, slot.texture);
+      if (slot.width !== source.width || slot.height !== source.height) {
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, source.width, source.height, 0,
+          gl.RGBA, gl.UNSIGNED_BYTE, null);
+      }
+      slot.source = null;
+      pending = {source:source, angle:angle, index:index, row:0};
+      if (!strip) {
+        strip = document.createElement('canvas');
+        stripContext = strip.getContext('2d', {willReadFrequently:true});
+      }
+      if (!stripContext) return fail('Cannot allocate upload strip');
+      // Fade is over: both samplers must retain the current image while the
+      // old previous texture is being filled a strip at a time.
+      previousSlot = currentSlot;
+      bindLayers();
+      gl.useProgram(program);
+      var shown = slots[currentSlot];
+      gl.uniform2f(uniforms.uAngles, shown.angle, shown.angle);
+      gl.uniform2f(uniforms.uPreviousSize, shown.width/geometry.DPR, shown.height/geometry.DPR);
+      return check('stage layer');
+    } catch (error) { return fail('stageLayer: ' + error.message); }
+  }
+
+  function pumpUpload(maxBytes) {
+    try {
+      if (!healthy()) return fail('WebGL unavailable');
+      if (!pending) return 'ready';
+      var p = pending, source = p.source, width = source.width, height = source.height;
+      var rows = Math.min(height-p.row, Math.max(1, Math.floor((maxBytes||524288)/(width*4))));
+      if (strip.width !== width) strip.width = width;
+      if (strip.height !== rows) strip.height = rows;
+      stripContext.globalCompositeOperation = 'copy';
+      stripContext.drawImage(source, 0, p.row, width, rows, 0, 0, width, rows);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, slots[p.index].texture);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      // Each canvas strip is flipped, and placed in its matching bottom-up band.
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, height-p.row-rows, gl.RGBA, gl.UNSIGNED_BYTE, strip);
+      p.row += rows;
+      if (p.row < height) { bindLayers(); return 'pending'; }
+      if (!check('strip upload')) return false;
+      var old = currentSlot, slot = slots[p.index];
+      slot.source = source;slot.angle = p.angle;slot.width = width;slot.height = height;
+      previousSlot = old;currentSlot = p.index;
+      bindLayers();
+      gl.useProgram(program);
+      gl.uniform2f(uniforms.uAngles, slot.angle, slots[old].angle);
+      gl.uniform2f(uniforms.uCurrentSize, width/geometry.DPR, height/geometry.DPR);
+      gl.uniform2f(uniforms.uPreviousSize, slots[old].width/geometry.DPR, slots[old].height/geometry.DPR);
+      pending = null;
+      return check('commit strips') ? 'ready' : false;
+    } catch (error) { return fail('pumpUpload: ' + error.message); }
   }
 
   function draw(spin, blend, ox, oy) {
@@ -419,7 +497,8 @@ function createFlowRenderer(canvas) {
     gl.disable(gl.BLEND);
     gl.clearColor(1, 1, 1, 1);
     if (!check('initialize')) throw new Error('WebGL initialization failed');
-    renderer = {resize: resize, setLayers: setLayers, draw: draw, destroy: destroy, error: null};
+    renderer = {resize: resize, setLayers: setLayers, stageLayer: stageLayer, pumpUpload: pumpUpload,
+      draw: draw, destroy: destroy, error: null};
     if (canvas.addEventListener) canvas.addEventListener('webglcontextlost', lost, false);
     return renderer;
   } catch (_) {
@@ -483,6 +562,7 @@ function layout(){
   tilt=narrow?.36:.3;
   uIn=narrow?.128:.095;
 
+  paperCache=null;paperContext=null;paperX=NaN;paperY=NaN;
   paperGrad=ctx.createLinearGradient(0,0,W*.6,H);
   paperGrad.addColorStop(0,'#ffffff');
   paperGrad.addColorStop(.45,'#fdfcf7');
@@ -641,7 +721,7 @@ function layout(){
   lctxB=layerB.getContext('2d',{willReadFrequently:true});
   lctxB.setTransform(DPR,0,0,DPR,lMarg*DPR,lMarg*DPR);
   mixCtx=layerMix.getContext('2d');
-  lBuild=null;lBuildIdx=0;lDirty=true;lReady=false;lFading=false;sLayer=null;sBuild=null;
+  lBuild=null;lBuildIdx=0;lDirty=true;lReady=false;lFading=false;lUploading=false;sLayer=null;sBuild=null;
 
   rings=[];
   for(i=0;i<Math.round(clamp(W*H/9000,50,150));i++){
@@ -677,6 +757,26 @@ function makeGrain(){
     c.fillRect(Math.random()*gw,Math.random()*gh,s,s);
   }
   return g;
+}
+
+function drawBackground(){
+  if(!paperCache){
+    paperCache=document.createElement('canvas');
+    paperCache.width=cv.width;paperCache.height=cv.height;
+    paperContext=paperCache.getContext('2d');
+    if(paperContext)paperContext.setTransform(DPR,0,0,DPR,0,0);
+  }
+  if(!paperContext){drawPaper();drawHaze();return;}
+  if(paperX!==ox||paperY!==oy){
+    var main=ctx;ctx=paperContext;
+    try{drawPaper();drawHaze();}finally{ctx=main;}
+    paperX=ox;paperY=oy;
+  }
+  ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
+  // Copy device pixels 1:1, including fractional-DPR backing-store rounding.
+  ctx.save();ctx.setTransform(1,0,0,1,0,0);
+  ctx.drawImage(paperCache,0,0);
+  ctx.restore();
 }
 
 function drawPaper(){
@@ -728,15 +828,22 @@ function arcPath(r,a0,a1){
 }
 
 function spiralPoint(st,t,x0,y0){
-  var u=st.u0+(st.u1-st.u0)*t,r=R*u,lr=Math.log(u),k=chaosAt(u)*(st.rough||1);
-  var th=st.arm*TAU/ARMS+TWIST*lr+spin+st.du*(.08+2.6*k)
-        +Math.sin(lr*st.k*3.7+st.ph*1.9)*.1*k
-        +Math.sin(lr*st.k*6.1+st.ph*3.3)*.19*k;
-  r*=1+Math.sin(lr*st.k*3.1+st.ph*1.7)*.1*k;
-  var wob=(Math.sin(lr*st.k+st.ph)
-          +Math.sin(lr*st.k*2.9+st.ph*2.3)*.55)*st.jit*(.06+2.2*k);
-  var nx=Math.cos(th+Math.PI/2)*wob,ny=Math.sin(th+Math.PI/2)*wob*tilt;
-  var p=proj(th,r);
+  // The paper marks do not change shape: cache their expensive log/noise
+  // terms per sample, then apply only the current phase and fixed projection.
+  var samples=st.samples||(st.samples=Object.create(null)),q=samples[t];
+  if(!q){
+    var u=st.u0+(st.u1-st.u0)*t,r=R*u,lr=Math.log(u),k=chaosAt(u)*(st.rough||1);
+    q=samples[t]={r:r*(1+Math.sin(lr*st.k*3.1+st.ph*1.7)*.1*k),
+      base:st.arm*TAU/ARMS+TWIST*lr,
+      offset:st.du*(.08+2.6*k),
+      noise1:Math.sin(lr*st.k*3.7+st.ph*1.9)*.1*k,
+      noise2:Math.sin(lr*st.k*6.1+st.ph*3.3)*.19*k,
+      wob:(Math.sin(lr*st.k+st.ph)+Math.sin(lr*st.k*2.9+st.ph*2.3)*.55)*st.jit*(.06+2.2*k)};
+  }
+  // Retain the original addition order, including phase before the noise.
+  var th=q.base+spin+q.offset+q.noise1+q.noise2;
+  var nx=Math.cos(th+Math.PI/2)*q.wob,ny=Math.sin(th+Math.PI/2)*q.wob*tilt;
+  var p=proj(th,q.r);
   return [p[0]+nx*cosR-ny*sinR, p[1]+nx*sinR+ny*cosR];
 }
 
@@ -961,7 +1068,57 @@ function orbPath(p,wob){
 
 function rnd1(i){var x=Math.sin(i*127.1+311.7)*43758.5453123;return x-Math.floor(x);}
 
-function drawPlanet(p){
+// Record the existing vector recipe once at the planet's local origin. Keeping
+// the recipe below as the fallback also keeps every stroke and paint in order.
+function planetVectorCache(p,part){
+  if(typeof Path2D!=='function')return false;
+  var cache=p.vectorCache||(p.vectorCache={}),ops=cache[part],i,op;
+  if(!ops){
+    var real=ctx,path,record={},local=Object.create(p);
+    ops=[];local.x=0;local.y=0;
+    record.beginPath=function(){path=new Path2D();};
+    ['moveTo','lineTo','closePath','arc','ellipse'].forEach(function(name){
+      record[name]=function(){path[name].apply(path,arguments);};
+    });
+    ['fill','stroke','clip'].forEach(function(name){
+      record[name]=function(){ops.push([name,[path]]);};
+    });
+    ['save','restore','translate','drawImage'].forEach(function(name){
+      record[name]=function(){ops.push([name,Array.prototype.slice.call(arguments)]);};
+    });
+    ['globalCompositeOperation','globalAlpha','fillStyle','strokeStyle','lineWidth'].forEach(function(name){
+      Object.defineProperty(record,name,{set:function(value){ops.push([name,value]);}});
+    });
+    // Gradients, like Path2D, use local coordinates at paint time; do not bake
+    // the planet's current translation into their coordinates or a bitmap.
+    record.createRadialGradient=function(){return real.createRadialGradient.apply(real,arguments);};
+    try{
+      ctx=record;
+      if(part==='body')drawPlanet(local,true);
+      else if(part==='back')drawRingBack(local,true);
+      else drawRingFront(local,true);
+    }finally{ctx=real;}
+    cache[part]=ops;
+  }
+  ctx.save();
+  ctx.translate(p.x,p.y);
+  for(i=0;i<ops.length;i++){
+    op=ops[i];
+    if(Array.isArray(op[1]))ctx[op[0]].apply(ctx,op[1]);
+    else ctx[op[0]]=op[1];
+  }
+  // drawPlanet intentionally leaves its body paint, last outline pen and
+  // source-over mode behind. The transform guard must not hide those changes.
+  if(part==='body'){
+    var fill=ctx.fillStyle,stroke=ctx.strokeStyle,width=ctx.lineWidth,mode=ctx.globalCompositeOperation;
+    ctx.restore();
+    ctx.fillStyle=fill;ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.globalCompositeOperation=mode;
+  }else ctx.restore();
+  return true;
+}
+
+function drawPlanet(p,recording){
+  if(!recording&&planetVectorCache(p,'body'))return;
   var x=p.x,y=p.y,r=p.rad,i,k,a,rr;
   var sd=(p.nx*7919+p.ny*104729)|0;
 
@@ -1064,7 +1221,8 @@ function drawPlanet(p){
   ctx.restore();
 }
 
-function drawRingBack(p){
+function drawRingBack(p,recording){
+  if(!recording&&planetVectorCache(p,'back'))return;
   var x=p.x,y=p.y,base=p.rad*1.8,k,a,i;
   ctx.save();
   ctx.globalCompositeOperation='source-over';
@@ -1091,7 +1249,8 @@ function drawRingBack(p){
   ctx.restore();
 }
 
-function drawRingFront(p){
+function drawRingFront(p,recording){
+  if(!recording&&planetVectorCache(p,'front'))return;
   var x=p.x,y=p.y,base=p.rad*1.8,k,a,i;
   ctx.save();
   ctx.globalCompositeOperation='source-over';
@@ -1233,28 +1392,49 @@ function startBuild(){
 
 function finishBuild(){
   if(!layerB){lBuild=null;lBuildIdx=0;return;}
+  if(flowRenderer&&lReady&&running){
+    if(flowRenderer.stageLayer(layerB,bakeSpin)){
+      lUploading=true;lBuild=null;lBuildIdx=0;
+      return;
+    }
+    disableFlow();
+  }
+  commitBuild(false);
+}
+
+function pumpLayerUpload(){
+  if(!lUploading)return;
+  var result=flowRenderer?flowRenderer.pumpUpload(524288):false;
+  if(result===false){disableFlow();commitBuild(false);}
+  else if(result==='ready')commitBuild(true);
+}
+
+function commitBuild(uploaded){
   // Keep the outgoing snapshot until its fade finishes. The third buffer
   // will be reused for the next bake; never mutate an image being displayed.
   var spare=layerPrev;layerPrev=layerA;layerA=layerB;layerB=spare;
   lPrevAngle=lAngle;
   lFading=lReady&&running;
   lFadeStart=time;
-  if(flowRenderer&&!flowRenderer.setLayers(layerA,bakeSpin,lReady?layerPrev:layerA,
+  if(flowRenderer&&!uploaded&&!flowRenderer.setLayers(layerA,bakeSpin,lReady?layerPrev:layerA,
       lReady?lPrevAngle:bakeSpin))disableFlow();
   lReady=true;
   var c2=layerB.getContext('2d',{willReadFrequently:true});
   if(c2)lctxB=c2;
   if(lctxB)lctxB.setTransform(DPR,0,0,DPR,lMarg*DPR,lMarg*DPR);
   lAngle=bakeSpin;
+  lUploading=false;
   lBuild=null;
   lBuildIdx=0;
   lDirty=false;
 }
 
 function buildAll(){
+  while(lUploading)pumpLayerUpload();
   if(!lBuild)startBuild();
   while(lBuild&&lBuildIdx<lBuild.length)runStep();
   finishBuild();
+  while(lUploading)pumpLayerUpload();
 }
 
 function buildChunk(budget){
@@ -1287,12 +1467,14 @@ function draw(){
   ox=mouse.x*9;oy=mouse.y*7;
   if(reduce&&reduce.matches)lFading=false;
   if(lFading&&time-lFadeStart>=lFadeDuration)lFading=false;
-  if(!lBuild&&!lFading&&(lDirty||!lReady||Math.abs(spin-lAngle)>(flowRenderer?layerStep:.008)))startBuild();
+  if(lUploading){
+    if(running)pumpLayerUpload();else while(lUploading)pumpLayerUpload();
+  }
+  if(!lBuild&&!lUploading&&!lFading&&(lDirty||!lReady||Math.abs(spin-lAngle)>(flowRenderer?layerStep:.008)))startBuild();
   if(lBuild){ if(running)buildChunk(lBudget); else buildAll(); }
   if(!sLayer){startStatic();}
   if(sBuild){ if(running)buildStaticChunk(lBudget); else { while(sBuild)buildStaticChunk(9999); } }
-  drawPaper();
-  drawHaze();
+  drawBackground();
   if(sLayer){
     ctx.save();
     ctx.globalCompositeOperation='multiply';
