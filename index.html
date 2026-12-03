@@ -460,7 +460,7 @@ Legal Terms
   title.addEventListener('animationend',onEnd);
   // The promise also handles programmatic completion and background-tab event delays.
   var finalAnimation=last.getAnimations&&last.getAnimations()[0];
-  if(finalAnimation&&finalAnimation.finished)finalAnimation.finished.then(finish,function(){});
+  if(finalAnimation&&finalAnimation.finished)finalAnimation.finished.then(finish,finish);
   document.addEventListener('visibilitychange',onVisibility);
   window.addEventListener('pagehide',finish);
   if(motion.addEventListener)motion.addEventListener('change',onMotion);
