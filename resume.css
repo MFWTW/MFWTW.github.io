@@ -1,0 +1,42 @@
+.entry-toggle{font-size:21px;font-weight:400;color:var(--accent)}
+.entry-toggle:before{content:"+"}
+[open]>summary .entry-toggle:before{content:"−"}
+.resume-sheet{display:grid;grid-template-columns:minmax(210px,.8fr) minmax(0,2fr);border:1px solid var(--line);background:rgba(255,255,255,.32)}
+.resume-profile{padding:38px 30px;border-right:1px solid var(--line);background:rgba(63,114,133,.04)}
+.profile-mark{width:58px;height:58px;display:grid;place-items:center;border:1px solid rgba(63,114,133,.3);border-radius:50%;font:italic 24px Georgia,serif;color:var(--accent);margin-bottom:28px}
+.resume-profile h2{font-size:25px;font-weight:550;letter-spacing:.08em;margin:0 0 12px}
+.resume-profile p{font-size:13px;line-height:1.9;color:var(--dim);margin:0}
+.text-link{display:inline-block;color:var(--accent);font-size:13px;text-underline-offset:5px;line-height:1.8}
+.resume-profile .text-link{margin-top:26px}
+.resume-content{padding:8px 34px}
+.resume-block{padding:26px 0}
+.resume-block+.resume-block{border-top:1px solid var(--line)}
+.resume-block h2{font-size:14px;font-weight:650;margin:0 0 14px}
+.resume-block p{font-size:13px;line-height:1.9;color:var(--dim);margin:0}
+.resume-profile .resume-privacy{margin-top:28px;padding-top:20px;border-top:1px solid var(--line);font-size:12px;color:#69776e}
+.resume-list{padding-left:18px;margin:0;color:var(--dim);font-size:13px;line-height:1.95}
+.resume-list li+li{margin-top:8px}
+.resume-list strong{font-weight:600;color:var(--ink)}
+.resume-project{border-top:1px solid var(--line)}
+.resume-project summary{display:flex;justify-content:space-between;align-items:center;gap:18px;padding:20px 0;cursor:pointer;list-style:none}
+.resume-project summary::-webkit-details-marker{display:none}
+.resume-project summary:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+.resume-project summary:hover .project-title{color:var(--accent)}
+.project-title{display:block;font-size:14px;font-weight:600;line-height:1.8}
+.project-meta{display:block;font-size:11px;line-height:1.9;color:var(--dim);margin-top:5px;overflow-wrap:anywhere}
+.resume-project .entry-toggle{flex-shrink:0}
+.resume-block .project-hint{margin-bottom:18px;font-size:12px}
+.project-body{padding-bottom:22px}
+.project-body p{margin-top:14px;color:var(--accent)}
+.awards-list li::marker{color:#8a9d8b}
+.interest-tags{display:flex;gap:8px;flex-wrap:wrap;list-style:none;padding:0;margin:0 0 12px}
+.interest-tags li{padding:5px 10px;border:1px solid var(--line);font-size:12px;color:#4c656c}
+.resume-section{padding:54px 0 72px;scroll-margin-top:28px}
+.resume-sheet{overflow-wrap:anywhere}
+@media(max-width:600px){
+.resume-section{padding:36px 0 48px}
+.resume-sheet{grid-template-columns:1fr}
+.resume-profile{padding:26px;border-right:0;border-bottom:1px solid var(--line)}
+.profile-mark{margin-bottom:18px}
+.resume-content{padding:0 26px}
+}
