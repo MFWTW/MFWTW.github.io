@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  const { publishedPosts, date, excerpt, ID } = window.JournalCore;
+  const { publishedPosts, dateTime, excerpt, ID } = window.JournalCore;
   const list = document.querySelector('[data-post-list]');
   const reader = document.querySelector('[data-post-reader]');
   if (!list && !reader) return;
@@ -11,6 +11,18 @@
     element.textContent = value;
     return element;
   };
+  function timestamps(post) {
+    const meta = text('div', 'post-date', '发布于 ');
+    const published = text('time', '', dateTime(post.publishedAt));
+    published.dateTime = post.publishedAt;
+    meta.append(published);
+    if (post.updatedAt !== post.publishedAt) {
+      const updated = text('time', '', dateTime(post.updatedAt));
+      updated.dateTime = post.updatedAt;
+      meta.append(text('span', 'time-divider', ' · 更新于 '), updated);
+    }
+    return meta;
+  }
   async function load() {
     try {
       const response = await fetch('content/posts.json', { cache: 'no-store', credentials: 'omit' });
@@ -25,9 +37,7 @@
           const link = document.createElement('a');
           link.href = 'post.html?id=' + encodeURIComponent(post.id);
           link.append(text('h3', '', post.title));
-          const time = text('time', 'post-date', date(post.publishedAt));
-          time.dateTime = post.publishedAt;
-          article.append(time, link, text('p', 'post-excerpt', excerpt(post.body)), text('span', 'post-read', '阅读全文 →'));
+          article.append(timestamps(post), link, text('p', 'post-excerpt', excerpt(post.body)), text('span', 'post-read', '阅读全文 →'));
           list.append(article);
         }
         status.textContent = entries.length ? `已发布 ${entries.length} 篇${list.dataset.postList === 'blog' ? '文章' : '随笔'}。` : '还没有发布内容。新的记录会出现在这里。';
@@ -43,9 +53,9 @@
         document.title = post.title + ' · MFWTW';
         document.body.classList.toggle('life-page', post.type === 'life');
         document.querySelector('[data-reader-title]').textContent = post.title;
-        const time = document.querySelector('[data-reader-date]');
-        time.textContent = '发布于 ' + date(post.publishedAt) + (post.updatedAt !== post.publishedAt ? ' · 更新于 ' + date(post.updatedAt) : '');
-        time.dateTime = post.publishedAt;
+        document.querySelector('[data-reader-date]').replaceChildren(...timestamps(post).childNodes);
+        const historyLink = document.querySelector('[data-reader-history]');
+        if (historyLink) historyLink.href = 'history.html?post=' + encodeURIComponent(post.id);
         document.querySelector('[data-reader-body]').textContent = post.body;
         const back = document.querySelector('[data-reader-back]');
         back.href = post.type === 'life' ? 'life.html' : 'blog.html';

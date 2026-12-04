@@ -1,0 +1,61 @@
+name: Deploy public Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out complete public history
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Verify history extraction
+        run: node scripts/build-history.test.cjs
+      - name: Stage only public static resources
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p _site/content _site/title-data
+          cp -- index.html blog.html life.html resume.html post.html admin.html history.html _site/
+          cp -- journal.css journal-admin.css resume.css _site/
+          if [[ -f history.css ]]; then cp -- history.css _site/; fi
+          cp -- journal-core.js journal-config.js journal-content.js journal-admin.js history.js _site/
+          cp -- content/posts.json _site/content/
+          cp -- submarine.gif _site/
+          cp -- title-data/ARPHICPL.TXT _site/title-data/
+      - name: Build public commit history and stamp staged resume
+        run: node scripts/build-history.cjs --output "$PWD/_site/content/history.json" --stamp-resume "$PWD/_site/resume.html"
+      - name: Upload allowlisted public artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

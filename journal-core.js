@@ -32,8 +32,16 @@
     const d = new Date(value);
     return Number.isFinite(d.getTime()) ? d.toLocaleDateString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' }) : '';
   }
+  function dateTime(value) {
+    if (typeof value !== 'string' || !value.trim()) return '';
+    const d = new Date(value);
+    return Number.isFinite(d.getTime()) ? new Intl.DateTimeFormat('zh-CN', {
+      timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
+    }).format(d) : '';
+  }
   function excerpt(body) { return body.replace(/\s+/g, ' ').trim().slice(0, 110); }
-  const api = Object.freeze({ ID, workerOrigin, publishedPosts, date, excerpt });
+  const api = Object.freeze({ ID, workerOrigin, publishedPosts, date, dateTime, excerpt });
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.JournalCore = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
