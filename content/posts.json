@@ -2,6 +2,15 @@
   "schemaVersion": 1,
   "posts": [
     {
+      "id": "fe2f3fc8-8f83-4216-8c75-ca5003f10bf2",
+      "type": "life",
+      "title": "Miserable week",
+      "body": "This week, I think my luck is so bad. On Wednesday, my pencil case got lost. I don't think it should have been lost. I have no idea how it happened.Now my book is lost too.I clearly remember putting all books in the bookshelf.I am angry right now, but my body seems helpless.I have a guess.This morning, my girlfriend took my books to reserve a site.But a few books were returned to me.I still don't understand. Sometimes I want to swear at someone. If you borrow my things, I don't mind, but you must take good care of them. This is a traditional virtue of the Chinese people. ",
+      "createdAt": "2026-12-11T12:35:11.485Z",
+      "updatedAt": "2026-12-11T12:35:11.485Z",
+      "publishedAt": "2026-12-11T12:35:11.485Z"
+    },
+    {
       "id": "f450bc1a-81ad-47ba-bf00-255e335d8854",
       "type": "blog",
       "title": "你好，世界！",
