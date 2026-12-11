@@ -1,0 +1,55 @@
+/* One pencil drawing and one continuous animation, with a day/night palette. */
+:root[data-theme="dark"]{color-scheme:dark;--paper:#090b12;--ink:#e5e8f4;--dim:#a6adbf;--line:rgba(185,195,229,.16);--accent:#a9b8ef}
+.night-credit{display:none}
+:root[data-theme="dark"] .day-credit{display:none}
+:root[data-theme="dark"] .night-credit{display:inline}
+.vortex-art{position:absolute;inset:0;z-index:0;pointer-events:none;isolation:isolate}
+/* Filter the COMPOSITED paper + multiply layer, never each canvas separately.
+   This preserves every broken stroke, paper grain, projection and animation phase. */
+:root[data-theme="dark"] .vortex-art{filter:invert(1) hue-rotate(180deg) saturate(.65) brightness(1.15)}
+:root[data-theme="dark"] #stardust{filter:invert(1) hue-rotate(180deg) saturate(.65)}
+.theme-toggle{display:none;position:relative;flex:0 0 68px;width:68px;height:36px;border:1px solid var(--line);border-radius:24px;padding:0;align-items:center;justify-content:space-around;cursor:pointer;color:var(--dim);background:rgba(63,114,133,.05);-webkit-tap-highlight-color:transparent}
+.theme-ready .theme-toggle{display:inline-flex}
+.theme-toggle::before{content:"";position:absolute;left:3px;top:3px;width:28px;height:28px;background:#fffdf7;border-radius:50%;box-shadow:0 1px 5px #26323c20;transition:transform .25s,background .25s}
+.theme-toggle svg{position:relative;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.theme-toggle .sun{color:#486677}
+.theme-toggle:focus-visible{outline:2px solid var(--accent);outline-offset:5px}
+.theme-toggle:hover{border-color:var(--accent)}
+header{gap:28px}
+header nav{margin-left:auto}
+:root[data-theme="dark"] .theme-toggle{background:#151a2b}
+:root[data-theme="dark"] .theme-toggle::before{transform:translateX(32px);background:#303b5a;box-shadow:0 0 12px #829eec16}
+:root[data-theme="dark"] .theme-toggle .sun{color:#8992ab}
+:root[data-theme="dark"] .theme-toggle .moon{color:#e0e7ff}
+:root[data-theme="dark"] .stage{background:radial-gradient(ellipse at 72% 40%,#1b2032 0%,#0c0f19 46%,#090b12 80%)}
+:root[data-theme="dark"] .scrim{background:linear-gradient(90deg,rgba(9,11,18,.99) 0%,rgba(9,11,18,.93) 24%,rgba(9,11,18,.62) 39%,rgba(9,11,18,.08) 63%,transparent 80%),linear-gradient(0deg,#090b12 0%,rgba(9,11,18,.36) 12%,transparent 29%),linear-gradient(180deg,rgba(9,11,18,.56),transparent 23%)}
+:root[data-theme="dark"] nav{color:#b7bfd4}
+:root[data-theme="dark"] .brand i{box-shadow:0 0 14px #a9b8ef55,0 0 0 3px #a9b8ef14}
+:root[data-theme="dark"] .eyebrow,:root[data-theme="dark"] .kicker{color:#a4b1d8}
+:root[data-theme="dark"] .pencil-title{filter:invert(1) hue-rotate(180deg) saturate(.65)}
+:root[data-theme="dark"] .intro{color:#b9c0d3}
+:root[data-theme="dark"] .directions{color:#aebcdb}
+:root[data-theme="dark"] .directions li{--pencil:#98afdf}
+:root[data-theme="dark"] .directions li:nth-child(2){--pencil:#b5a0d8}
+:root[data-theme="dark"] .directions li:nth-child(3){--pencil:#91bcb5}
+:root[data-theme="dark"] .button{border-color:#8899c35c;background:#b3c8ff08;color:#dee6fc}
+:root[data-theme="dark"] .button:hover{background:#a9b8ef18;border-color:#a9b8ef}
+:root[data-theme="dark"] .button.primary{background:#c5cfee;color:#171e31;border-color:#c5cfee}
+:root[data-theme="dark"] .button.primary:hover{background:#e0e6fb;border-color:#e0e6fb}
+:root[data-theme="dark"] .scroll-cue,:root[data-theme="dark"] .credit{color:#939ebd}
+:root[data-theme="dark"] .credit b{color:#bac5e2}
+:root[data-theme="dark"] main{background:linear-gradient(180deg,#090b12,#0d101a 54%,#10131f)}
+:root[data-theme="dark"] .card{background:#a9b8ef03}
+:root[data-theme="dark"] .card:hover{background:#a9b8ef0a}
+:root[data-theme="dark"] .card .meta{color:#929fbe}
+:root[data-theme="dark"] .card p{color:var(--dim)}
+:root[data-theme="dark"] .journal-portal{background:#a9b8ef07}
+:root[data-theme="dark"] .journal-portal:hover{background:#a9b8ef0e;border-color:#a9b8ef66}
+:root[data-theme="dark"] .journal-portal.life-portal{background:#bb9ddb07;border-color:#bb9ddb33}
+:root[data-theme="dark"] .journal-portal.life-portal:hover{background:#bb9ddb12;border-color:#bb9ddb66}
+:root[data-theme="dark"] .life-portal .portal-action{color:#c2aedc}
+:root[data-theme="dark"] footer{color:#939ebd}
+@media(max-width:1100px) and (min-width:861px){header{gap:22px}nav{gap:22px}}
+@media(max-width:860px){header{gap:18px}:root[data-theme="dark"] .scrim{background:linear-gradient(0deg,#090b12 0%,rgba(9,11,18,.99) 40%,rgba(9,11,18,.96) 52%,rgba(9,11,18,.68) 62%,rgba(9,11,18,.08) 76%,transparent 90%),linear-gradient(180deg,rgba(9,11,18,.5),transparent 25%)}}
+@media(max-width:600px){header nav{margin-left:0}header .theme-toggle{position:absolute;right:0;top:15px}.theme-toggle{height:34px}.theme-toggle::before{width:26px;height:26px;top:3px;left:3px}:root[data-theme="dark"] .theme-toggle::before{transform:translateX(34px)}}
+@media(prefers-reduced-motion:reduce){.theme-toggle::before{transition:none}}

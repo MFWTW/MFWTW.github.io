@@ -37,9 +37,9 @@ jobs:
           set -euo pipefail
           mkdir -p _site/content _site/title-data
           cp -- index.html blog.html life.html resume.html post.html admin.html history.html _site/
-          cp -- journal.css journal-admin.css resume.css _site/
+          cp -- journal.css journal-admin.css resume.css theme.css _site/
           if [[ -f history.css ]]; then cp -- history.css _site/; fi
-          cp -- journal-core.js journal-config.js journal-content.js journal-admin.js history.js _site/
+          cp -- journal-core.js journal-config.js journal-content.js journal-admin.js history.js theme.js _site/
           cp -- content/posts.json _site/content/
           cp -- submarine.gif _site/
           cp -- title-data/ARPHICPL.TXT _site/title-data/
